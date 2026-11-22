@@ -5,8 +5,8 @@
 **Title:** orbok on Flathub\
 **Status:** Accepted\
 **Accepted:** 2026-10-21 by the project owner, with the application ID (§3.1) and the summary line (§3.4)\
-**Amended:** 2026-10-27, Amendment 1 (§9): Flathub's generative-AI policy; the AUR comes first\
-**Deferred:** 2026-11-08 by the project owner. Flatpak waits until the owner reopens it; the AUR comes first. The sandbox measurements (§5) and the submission (§3.5) are not started until then\
+**Amended:** 2026-10-27, Amendment 1 (§9): Flathub's generative-AI policy; the AUR comes first. 2026-11-22, Amendment 2 (§10): the AUR is dropped; Flathub is orbok's Linux channel\
+**Deferred:** 2026-11-08 by the project owner; **reopened 2026-11-22** by the owner (Amendment 2)\
 **Target milestone:** Linux distribution (the release after 0.29.0)\
 **Date:** 2026-10-21\
 **Related RFCs:** RFC-017 (packaging and distribution); RFC-051 (the reviewed source archive); RFC-064 (every file belongs to one folder); RFC-041 (plain language)\
@@ -239,3 +239,46 @@ path, prepared again later). So portal-only access is out.
 **Superseded:** §1's third bullet, §3.3's last bullet, §3.5 (the
 `flathub-publish` job, the `flathub` environment and its token), and
 §8.3. Everything else stands.
+
+## 10. Amendment 2 — 2026-11-22: the AUR is dropped; Flathub is orbok's Linux channel
+
+**Decided (the owner, 2026-11-22):** "I dropped AUR support idea.
+Alternatively, we will publish on Flathub."
+
+**Why the AUR ended.** The AUR placeholders `orbok` and `orbok-bin`
+(registered 2026-10-20) were deleted before any release reached them, and
+restoring them would have needed requests to the AUR. The owner chose to
+put that effort into Flathub instead.
+
+**What changes:**
+1. **Flathub is orbok's Linux channel.** The deferral of 2026-11-08 is
+   lifted. The work resumes at §5 (measure, on a local test build that is
+   never submitted), then §3.5 (the owner writes and submits the manifest,
+   the disclosure and the `home:ro` exception request).
+2. **The AUR recipes and their automation are removed** from this
+   repository: both `PKGBUILD`s, `aur-prepare.sh`, the AUR known-hosts
+   file, and the release workflow's AUR jobs. Checks that also guard the
+   Flatpak (the AppStream `<id>` and newest release against `APP_ID` and
+   the version) are kept, under a name that no longer says "PKGBUILD".
+3. **The GitHub release carries the reviewed source archive** (RFC-051)
+   and its checksum. The prebuilt Linux binary existed for `orbok-bin`;
+   with the AUR gone it goes too, rather than becoming a bare download
+   with no desktop entry, icons or updates. Flathub builds orbok from the
+   source archive (§3.3).
+4. **Until Flathub accepts orbok,** Linux users install from crates.io
+   (`cargo install orbok`) or build from the release archive. The user
+   guide says so, and gains its Flathub line after the first publication
+   (§8.5).
+
+**Superseded:**
+- Amendment 1, decision 1 ("the AUR comes first");
+- §3.3, "It is the same archive the AUR's `orbok` builds from";
+- §4, "The AUR packages" bullet;
+- §6, the first two bullets (moving from the AUR package; the AUR
+  desktop entry's rename);
+- §6, "One more approval per release … the same place as the AUR's":
+  the owner's per-release step is the Flathub pull request (§3.5.2);
+- §8.4, now: "the release archive and the Flatpak share one ID, desktop
+  entry and icon set."
+
+Everything else stands, including Amendment 1's decisions 2 and 3.

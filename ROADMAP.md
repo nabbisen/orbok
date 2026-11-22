@@ -2,7 +2,7 @@
 
 ## Current Status (2026-11-18)
 
-Shipped: **0.31.0**. Latest tagged release: **0.31.0**, also the newest on crates.io (0.29.0 has no AUR package). Each RFC's state is
+Shipped: **0.31.0**. Latest tagged release: **0.31.0**, also the newest on crates.io. Linux distribution: Flathub (RFC-065 Amendment 2, 2026-11-22; the AUR was dropped). Each RFC's state is
 indexed in [`rfcs/README.md`](rfcs/README.md). The nine entries that made a
 false claim about the product were dispositioned under RFC-063 on
 2026-09-02 — moved back to `accepted/` or `proposed/`, or annotated with the
