@@ -175,15 +175,23 @@ pub fn choice<'a>(
         // Task 140 §3: vertical padding grown from `xs` to `lg` so a
         // choice option reaches the house 44 px minimum at Default --
         // the same reasoning as `control_padding`'s own comment.
-        // Horizontal padding grown from `md` to `lg` (Review 328 §3.2's
-        // own matrix finding): a single-character Japanese label
-        // ("大", Large) measured 40 px wide at `md`, under the floor --
-        // `lg` on both axes, matching `control_padding` itself, covers
-        // it with margin (confirmed by the same matrix, now green) and
-        // costs English's longer labels nothing real (already well
-        // over 44 at `md`).
+        // Horizontal padding grown from `md` to `xl` (Review 328 §3.2's
+        // own matrix finding, widened again after CI): a single-character
+        // Japanese label ("大", Large) measured 40 px wide at `md` on
+        // this machine's own font rendering, under the floor -- `lg`
+        // (matching `control_padding` itself) closed it locally but
+        // still measured only 42.656 px on CI's own ubuntu-latest font
+        // stack (confirmed from the run's own log: a genuinely different,
+        // narrower rendering of the same glyph than this machine's own
+        // font, not a flaky number -- font rendering is deterministic
+        // for a given OS image's installed fonts). `xl` adds
+        // 48 px of padding alone, clearing 44 even if the glyph itself
+        // rendered at 0 width -- robust to font-stack variance across
+        // every platform this gate actually runs on, not just the one
+        // it was last measured on. Costs English's longer labels
+        // nothing real (already well over 44 at `md`).
         let mut b = snora::control(content)
-            .padding(Padding::from([tokens.spacing.lg, tokens.spacing.lg]))
+            .padding(Padding::from([tokens.spacing.lg, tokens.spacing.xl]))
             .style(move |_theme, status| {
                 if chosen {
                     btn_style::primary(&t, status)
