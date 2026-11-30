@@ -145,16 +145,29 @@ pub fn key_to_message(
         {
             ctx.selected_source_id.clone().map(Message::AskRemoveSource)
         }
-        // Tab / Shift+Tab  →  move focus among the widgets iced 0.14 can
-        // focus at all: `text_input`/`text_editor` only (RFC-034 §2.1.1 /
-        // Task 024 §3.1). Not gated on `text_input_focused` -- moving
-        // focus while inside a text input is exactly what Tab is for.
-        // Unlike the rest of this map, the actual focus movement is not
-        // this function's job: it returns the *intent*, and `orbok` turns
-        // it into an `iced::widget::operation::focus_next`/`focus_previous`
-        // `Task` (see that call site's own comment).
-        Key::Named(Named::Tab) if modifiers.shift() => Some(Message::FocusPrevious),
-        Key::Named(Named::Tab) => Some(Message::FocusNext),
+        // Tab / Shift+Tab  →  move focus. Originally (RFC-034 §2.1.1 /
+        // Task 024 §3.1) among the only widgets iced 0.14 can focus at
+        // all, `text_input`/`text_editor`; Task 151 §2.3 widened what
+        // this reaches without changing this match arm, by widening
+        // what the *Task* does (see [`focus_traverse`]'s own comment).
+        // Not gated on `text_input_focused` -- moving focus while
+        // inside a text input is exactly what Tab is for. Plain Tab and
+        // Shift+Tab only: a chord (Ctrl/Alt/Logo+Tab) is not Tab, the
+        // same rule `snora::keyboard::traverse` itself enforces, so a
+        // future "next tab" binding on one of those has nothing here to
+        // conflict with. Unlike the rest of this map, the actual focus
+        // movement is not this function's job: it returns the *intent*,
+        // and `orbok` turns it into a `Task` via [`focus_traverse`] (see
+        // that call site's own comment).
+        Key::Named(Named::Tab)
+            if modifiers.shift()
+                && !(modifiers.control() || modifiers.alt() || modifiers.logo()) =>
+        {
+            Some(Message::FocusPrevious)
+        }
+        Key::Named(Named::Tab) if !(modifiers.control() || modifiers.alt() || modifiers.logo()) => {
+            Some(Message::FocusNext)
+        }
         // Escape on the Downloading page  →  request cancellation (Task
         // 027 §3.1, Task 025's Cancel button). Must come before the
         // general Escape arm below: `DismissOverlay` is handled entirely
@@ -212,6 +225,37 @@ pub fn key_to_message(
         // Everything else: let iced handle it (printable keys, etc.).
         _ => None,
     }
+}
+
+/// The `Task` for `Message::FocusNext`/`FocusPrevious` (Task 151 §2.3):
+/// `snora::keyboard::traverse`, not iced's own `focus_next`/
+/// `focus_previous`. iced's own operation only ever reaches
+/// `text_input`/`text_editor`; snora's own controls (`snora::control`,
+/// `toggler`, `radio_group` -- Task 151 §2.1/§2.2's conversions)
+/// register as focus targets through snora's own focus system, which
+/// `traverse`'s operation walks and iced's does not. `traverse` also
+/// carries focus on from the control last clicked (RFC-121) rather
+/// than always restarting from the top, a behaviour iced's own two
+/// operations do not have.
+///
+/// `forward` is `true` for `Message::FocusNext` (plain Tab), `false`
+/// for `Message::FocusPrevious` (Shift+Tab) -- `key_to_message`'s own
+/// Tab arms already decided that from the real key event (and already
+/// rejected a chord), so this reconstructs only the one bit `traverse`
+/// itself reads; the reconstruction is exact because snora's own rule
+/// for the un-chorded case (Tab vs. Shift+Tab, nothing else) is exactly
+/// what those two arms already enforce.
+pub fn focus_traverse(forward: bool) -> iced::Task<Message> {
+    let modifiers = if forward {
+        iced::keyboard::Modifiers::empty()
+    } else {
+        iced::keyboard::Modifiers::SHIFT
+    };
+    snora::keyboard::traverse(
+        iced::keyboard::Key::Named(iced::keyboard::key::Named::Tab),
+        modifiers,
+    )
+    .unwrap_or_else(iced::Task::none)
 }
 
 /// What `Enter` (while not typing) confirms, if anything -- the single

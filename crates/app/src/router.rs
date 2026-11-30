@@ -878,17 +878,17 @@ pub(crate) fn route(app: &mut OrbokApp, message: Message, deps: &AppDeps) -> ice
         }
         // RFC-034 §2.1.1 / Task 024 §3.1: `key_to_message` returns
         // the *intent*; the actual focus movement is an iced Task,
-        // issued here -- the same split `FocusSearch` above uses,
-        // except `focus_next`/`focus_previous` genuinely exist in
-        // iced 0.14 (`iced_runtime::widget::operation`), unlike the
-        // standalone `text_input::focus()` `FocusSearch` wanted.
+        // issued here -- the same split `FocusSearch` above uses.
+        // Task 151 §2.3: `orbok_ui::focus_traverse`, not iced's own
+        // `focus_next`/`focus_previous` directly -- see that
+        // function's own comment for why.
         Message::FocusNext => {
             app.update(message);
-            return iced::widget::operation::focus_next();
+            return orbok_ui::focus_traverse(true);
         }
         Message::FocusPrevious => {
             app.update(message);
-            return iced::widget::operation::focus_previous();
+            return orbok_ui::focus_traverse(false);
         }
         // Task 131: `SetLocale` is what the Settings page's own language
         // buttons dispatch (`views.rs`'s `language_row`) -- routed the same

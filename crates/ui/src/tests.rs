@@ -93,3 +93,4 @@ mod task140_controls_are_at_least_44_square;
 mod task140_evidence;
 mod task147_search_always_answers;
 mod task148_layout_matrix;
+mod task151_keyboard_matrix;

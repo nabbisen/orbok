@@ -28,7 +28,7 @@ pub mod views;
 mod tests;
 
 pub use orbok_core::{SearchHistoryEntry, SearchHistoryId};
-pub use shell::{KeyboardContext, OrbokApp, key_to_message};
+pub use shell::{KeyboardContext, OrbokApp, focus_traverse, key_to_message};
 pub use state::{
     AppState, IndexHealth, Message, ModelArtifact, ModelConsentReturn, ModelDeliveryFailure,
     ModelDownloadConsent, ModelFlowIdentitySequence, ModelPersistenceResult, ModelPersistenceState,
