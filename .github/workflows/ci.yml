@@ -70,6 +70,12 @@ jobs:
       - name: Store manifest version gate (Task 061 §2)
         run: bash scripts/check-store-manifest.sh
 
+      - name: Linux metadata gate self-test (Task 137 §1.3, Review 329 §4.1)
+        run: bash scripts/check-linux-metadata.test.sh
+
+      - name: Linux metadata gate (Task 137 §1.3, Review 329 §4.1)
+        run: bash scripts/check-linux-metadata.sh
+
       - name: unit tests (no GUI crates)
         env:
           ORBOK_DATA_DIR: /tmp/orbok-ci

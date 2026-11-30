@@ -36,8 +36,7 @@ modules:
       env:
         CARGO_HOME: /run/build/orbok/cargo
         CARGO_NET_OFFLINE: "true"
-    # No CPU-specific flags -- the same baseline-x86-64 rule
-    # release-packages.yml's own linux-binary job already follows. No
+    # No CPU-specific flags, so the build runs on any x86-64 CPU. No
     # RUSTFLAGS/CARGO_BUILD_RUSTFLAGS is set anywhere in this environment,
     # so cargo's own default applies.
     build-commands:

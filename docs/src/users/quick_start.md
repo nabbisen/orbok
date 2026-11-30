@@ -6,8 +6,17 @@
 
 ## Install
 
+From crates.io:
+
 ```sh
-cargo install --path crates/app
+cargo install orbok
+```
+
+Or from a release's source archive (`orbok-<version>.tar.gz` on the
+GitHub release page): unpack it, then, inside it,
+
+```sh
+cargo install --path crates/app --locked
 ```
 
 ## First use

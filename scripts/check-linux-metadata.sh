@@ -10,8 +10,9 @@
 # AUR is dropped, Flathub is orbok's Linux channel). This gate keeps
 # what still guards the archive's Linux files and the Flatpak.
 #
-# Run from the release checklist, not CI: the metadata only needs
-# re-checking when a release is about to be cut, not on every push.
+# Runs in CI's Fast gate, beside check-store-manifest.sh (its Windows
+# twin), so a version bump without a matching metainfo <release> entry
+# fails at once, not at release time (Review 329 §4.1).
 #
 # Overridable for the self-test: CARGO_TOML, APP_ID_SOURCE, METAINFO.
 set -euo pipefail
