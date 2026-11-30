@@ -92,6 +92,8 @@ under RFC-000.
 | 059 | HANDOFF-059-erasure-completeness-and-cache-lifetime | Reset and Remove folder erase both FTS tables, the extraction cache gets an on-demand erase, and three corrections to the RFC found by reading the code |
 | 059 | HANDOFF-059-slice6-idle-time-cache-bound | Slice 6 only: the extraction-cache size bound, enforced at scheduler idle |
 | 062 | HANDOFF-062-migration-integrity-and-schema-guards | the 0007 repair, the downgrade guard, and a gate that must grandfather one comment-only edit |
+| 065 | HANDOFF-065-flatpak-on-flathub | the sandbox measured on a local, never-submitted build, inside the project; Flathub's own files stay the owner's |
+| 066 | HANDOFF-066-easy-to-read-easy-to-use | what landed (0.31.0, snora 0.67, keyboard reach), and the open work: a choice of one `snora::control` per option, the 44 px floor asserted again, every page reachable on a first run |
 
 **Index corrected 2026-09-07.** Handoffs 054–057 existed on disk and were
 missing from the table above; 058 is new. The closing note below was also stale
@@ -104,3 +106,5 @@ opened by the 2026-09-01 external architecture audit. **RFC-048's performance
 gate should not be re-measured until RFC-058 §7 lands** — the benchmark
 constructs its search service outside its own timing loop, so every number the
 project holds excludes the cost the application pays on every search.
+
+**Added 2026-11-30:** from RFC-065 and RFC-066 on, a dev-team task that implements an RFC lives here as its handoff (the owner's instruction, 2026-11-30). Release, advisory and other volatile work stays outside `rfcs/`.
