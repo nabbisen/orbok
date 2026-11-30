@@ -33,9 +33,9 @@ resize "$MASTER" 50x50 packaging/windows/Assets/StoreLogo.png
 echo "Windows Assets (wide, from $MASTER_WIDE):"
 resize "$MASTER_WIDE" 310x150 packaging/windows/Assets/Wide310x150Logo.png
 
-# Task 137 §1.1 (RFC-065 §3.1): one application ID on every Linux package
-# -- the hicolor icon file name is the ID, not the bare "orbok" the AUR
-# packages alone used before Flathub required otherwise.
+# Task 137 §1.1 (RFC-065 §3.1): one application ID for the Linux
+# desktop entry and the Flatpak -- the hicolor icon file name is the
+# ID, not the bare "orbok" the desktop entry alone used before.
 APP_ID="io.github.nabbisen.orbok"
 
 echo "Linux hicolor icons, 16/32 (from $MASTER_SMALL):"

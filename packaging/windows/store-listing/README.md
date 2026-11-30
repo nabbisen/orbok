@@ -44,9 +44,10 @@ wording changes, it changes here first; the manifest's `Description`
 attribute is a short, independent restatement of the same promise, not a
 copy of listing text (the manifest schema takes literal text, not a
 pointer into this file). Nothing enforces the two staying consistent
-mechanically — that is a review responsibility, the same way
-`packaging/linux/PKGBUILD`'s `pkgdesc` has no automated tie to this
-project's own `README.md` either.
+mechanically — that is a review responsibility, the same way the
+Flatpak's own AppStream `<summary>`/`<description>`
+(`packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml`) has no
+automated tie to this project's own `README.md` either.
 
 ## Privacy policy
 

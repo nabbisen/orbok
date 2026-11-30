@@ -56,7 +56,7 @@ use orbok_workers::model_verifier::REQUIRED_MODEL_FILES;
 /// 2026-10-21. The one place it is written in Rust: the Linux desktop
 /// entry, every hicolor icon file, the Flatpak manifest and its AppStream
 /// metadata all carry their own literal copy, each checked against this
-/// one by a gate (`scripts/check-pkgbuild.sh`), never copied by hand.
+/// one by a gate (`scripts/check-linux-metadata.sh`), never copied by hand.
 ///
 /// Linux-only, like [`window_settings`]'s own use of it (§1.4: the
 /// Windows/Store identity is unchanged) -- cfg-gating this, rather than
@@ -312,7 +312,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///
 /// Task 137 §1.2 (RFC-065 §3.1): this is [`APP_ID`], the same ID the
 /// desktop entry's own file name, `Icon=` and `StartupWMClass=` carry --
-/// one ID on every Linux package, AUR or Flatpak alike.
+/// one ID for the desktop entry, the icons and the Flatpak.
 ///
 /// Linux-only, cfg-gated rather than written unconditionally: iced's
 /// `PlatformSpecific` is a different struct per platform (`application_id`

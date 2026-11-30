@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Part of orbok's own source. Software centers that read AppStream (the
-  AUR packages install this file too) use it to describe orbok. The
-  Flathub manifest that builds from a copy of this file is maintained
-  separately by the project owner, outside this repository.
+  Part of orbok's own source. Software centers that read AppStream use
+  it to describe orbok. The Flathub manifest that builds from a copy of
+  this file is maintained separately by the project owner, outside this
+  repository.
 
   The summary and description are the owner's own approved copy
   (packaging/windows/store-listing/{en-us,ja-jp}/listing.md), adding no

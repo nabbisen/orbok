@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The Arch Linux (AUR) recipes and the release workflow that would have
+  published them; orbok was never published on the AUR. Linux packaging
+  moves to Flathub (RFC-065).
+
 ## [0.31.0] — 2026-11-18
 
 ### Security
