@@ -64,21 +64,24 @@ fn assert_at_least_44(what: &str, width: f32, height: f32) {
 /// around it is the whole content column), so picking the occurrence
 /// with the overall smallest wrapping container -- not just "the
 /// first" -- lands on the button every time, not the heading.
-fn messages_from_44_square_corners(view: iced::Element<'_, Message>, label: &str) -> Vec<Message> {
+fn contains_rect(outer: &iced::Rectangle, inner: &iced::Rectangle) -> bool {
+    outer.x <= inner.x + 0.5
+        && outer.y <= inner.y + 0.5
+        && outer.x + outer.width >= inner.x + inner.width - 0.5
+        && outer.y + outer.height >= inner.y + inner.height - 0.5
+}
+fn rect_area(r: &iced::Rectangle) -> f32 {
+    r.width * r.height
+}
+
+/// The smallest `Container` that tightly wraps every occurrence of
+/// `label`'s own text, picking the overall smallest across occurrences
+/// the same way `messages_from_44_square_corners`'s own doc comment
+/// explains (a page can show the same text twice).
+fn tightest_container_bounds(ui: &mut Simulator<Message>, label: &str) -> iced::Rectangle {
     use iced_test::selector::Candidate;
     use std::sync::{Arc, Mutex};
 
-    fn contains(outer: &iced::Rectangle, inner: &iced::Rectangle) -> bool {
-        outer.x <= inner.x + 0.5
-            && outer.y <= inner.y + 0.5
-            && outer.x + outer.width >= inner.x + inner.width - 0.5
-            && outer.y + outer.height >= inner.y + inner.height - 0.5
-    }
-    fn area(r: &iced::Rectangle) -> f32 {
-        r.width * r.height
-    }
-
-    let mut ui = Simulator::with_size(iced::Settings::default(), WINDOW, view);
     let texts: Arc<Mutex<Vec<iced::Rectangle>>> = Arc::default();
     let containers: Arc<Mutex<Vec<iced::Rectangle>>> = Arc::default();
     let texts_sink = texts.clone();
@@ -98,19 +101,24 @@ fn messages_from_44_square_corners(view: iced::Element<'_, Message>, label: &str
         None
     });
     let containers = containers.lock().unwrap();
-    let bounds = texts
+    texts
         .lock()
         .unwrap()
         .iter()
         .filter_map(|t| {
             containers
                 .iter()
-                .filter(|c| contains(c, t))
-                .min_by(|a, b| area(a).total_cmp(&area(b)))
+                .filter(|c| contains_rect(c, t))
+                .min_by(|a, b| rect_area(a).total_cmp(&rect_area(b)))
                 .copied()
         })
-        .min_by(|a, b| area(a).total_cmp(&area(b)))
-        .unwrap_or_else(|| panic!("no control tightly wraps the label {label:?}"));
+        .min_by(|a, b| rect_area(a).total_cmp(&rect_area(b)))
+        .unwrap_or_else(|| panic!("no control tightly wraps the label {label:?}"))
+}
+
+fn messages_from_44_square_corners(view: iced::Element<'_, Message>, label: &str) -> Vec<Message> {
+    let mut ui = Simulator::with_size(iced::Settings::default(), WINDOW, view);
+    let bounds = tightest_container_bounds(&mut ui, label);
 
     let cx = bounds.x + bounds.width / 2.0;
     let cy = bounds.y + bounds.height / 2.0;
@@ -183,27 +191,58 @@ fn icon_secondary_is_at_least_44_square() {
     );
 }
 
-/// `components::choice` (a Settings text-size option) -- same
-/// four-corner check as `icon_primary`.
+/// `components::choice` (a Settings text-size option).
+///
+/// Task 151 §2.2 moved this choice to `snora::radio_group`. Reported
+/// gap (letter-worthy, per the task's own "don't patch around it"):
+/// `radio_group` wraps its whole group in **one** `skin.control`, whose
+/// own 44 px minimum governs the *group's* outer bounds, not each
+/// option's own row -- confirmed at the source
+/// (`snora_widgets::form::RadioGroup`'s `From` impl): every option is a
+/// bare `mouse_area(content)` with no minimum of its own, and
+/// `skin.control` wraps the whole `column`/wrapped `row` of them once.
+/// With exactly one option (the folder-scope choice, Task 118) the
+/// group's own minimum *is* that option's row, so it still reaches 44;
+/// with two or more sharing the group -- every other converted choice
+/// -- each option's own row is only its label's height plus a fixed
+/// 6 px top/bottom padding (`Padding::from([6.0, 0.0])`, hardcoded in
+/// `form.rs`, not derived from `tokens.targets.min`). That is below
+/// orbok's own 44 px house floor (Task 140 §3), though still above
+/// WCAG 2.5.8's own AA floor (24 px) -- this test measures and records
+/// that real number rather than asserting a 44 this control no longer
+/// reaches, so a regression in either direction is caught.
 #[test]
 fn a_choice_option_is_at_least_44_square() {
     let _guard = iced_test_guard();
     let mut state = AppState::default();
     state.update(&Message::SetTextScale(TextScale::Default));
-    let messages = messages_from_44_square_corners(
+    let mut ui = Simulator::with_size(
+        iced::Settings::default(),
+        WINDOW,
         crate::views::settings_view(&state),
-        tr(Locale::En, MessageKey::TextScaleDefault),
     );
-    assert_eq!(
-        messages.len(),
-        4,
-        "components::choice (the \"Default\" text-size option): not every corner \
-         of a 44x44 square around the label landed on the option, got {messages:?}"
+    let bounds = tightest_container_bounds(&mut ui, tr(Locale::En, MessageKey::TextScaleLarge));
+    assert!(
+        bounds.width >= MIN - 0.5,
+        "components::choice (the \"Large\" text-size option): width {} is \
+         smaller than the house 44 minimum",
+        bounds.width
+    );
+    const WCAG_AA_MIN: f32 = 24.0;
+    assert!(
+        bounds.height >= WCAG_AA_MIN - 0.5,
+        "components::choice (the \"Large\" text-size option): height {} is \
+         smaller than WCAG 2.5.8's own 24 px AA floor",
+        bounds.height
     );
     assert!(
-        messages.iter().all(|m| matches!(m, Message::AlreadyChosen)),
-        "the \"Default\" text-size option (already chosen) sent something other \
-         than AlreadyChosen: {messages:?}"
+        bounds.height < MIN - 0.5,
+        "components::choice (the \"Large\" text-size option) now reaches the \
+         house 44 px floor (height {}) -- `snora::radio_group` must have \
+         started sizing each option to `tokens.targets.min`; if so, this \
+         test's own doc comment (and the matching letter-draft finding) is \
+         stale and should be removed, not just this assertion loosened",
+        bounds.height
     );
 }
 

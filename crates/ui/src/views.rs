@@ -24,7 +24,7 @@ use crate::state::{
     SourceCard,
 };
 use crate::theme::{self, TextScale, Theme};
-use iced::widget::{button, column, container, scrollable, text, text_input, tooltip};
+use iced::widget::{column, container, scrollable, text, text_input, tooltip};
 use iced::{Element, Length, Padding};
 use orbok_core::SourceId;
 use orbok_models::SearchCapability;
@@ -50,7 +50,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
             return column![].into();
         }
         return hrow![
-            button(
+            snora::control(
                 text(tr(locale, MessageKey::OpenRecentSearches)).size(theme::meta_s(tokens, sc))
             )
             .on_press(Message::OpenRecentSearches)
@@ -94,7 +94,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
                 );
             }
 
-            let search_again = button(
+            let search_again = snora::control(
                 text(tr(locale, MessageKey::SearchAgainButton)).size(theme::meta_s(tokens, sc)),
             )
             .on_press(Message::SearchAgain(entry.id.clone()))
@@ -104,7 +104,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
         }
 
         entries = entries.push(
-            button(
+            snora::control(
                 text(tr(locale, MessageKey::ClearRecentSearches)).size(theme::meta_s(tokens, sc)),
             )
             .on_press(Message::AskClearRecentSearches)
@@ -117,7 +117,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
             text(tr(locale, MessageKey::RecentSearchesLabel)).size(theme::label_s(tokens, sc)),
             // Task 072: an icon-only control keeps its label as a tooltip.
             tooltip(
-                button(icon_text(
+                snora::control(icon_text(
                     char::from(lucide::X),
                     theme::meta_s(tokens, sc).0
                 ))
@@ -153,10 +153,12 @@ fn recent_searches_clear_control<'a>(state: &'a AppState) -> Element<'a, Message
                 .line_height(theme::meta_lh(tokens))
                 .color(to_iced_color(tokens.palette.text_secondary)),
             hrow![
-                button(text(tr(locale, MessageKey::Cancel)).size(theme::meta_s(tokens, sc)))
-                    .on_press(Message::CancelClearRecentSearches)
-                    .style(components::outlined(tokens)),
-                button(
+                snora::control(
+                    text(tr(locale, MessageKey::Cancel)).size(theme::meta_s(tokens, sc))
+                )
+                .on_press(Message::CancelClearRecentSearches)
+                .style(components::outlined(tokens)),
+                snora::control(
                     text(tr(locale, MessageKey::ClearRecentSearches))
                         .size(theme::meta_s(tokens, sc))
                 )
@@ -169,10 +171,12 @@ fn recent_searches_clear_control<'a>(state: &'a AppState) -> Element<'a, Message
         .spacing(tokens.spacing.xs)
         .into()
     } else {
-        button(text(tr(locale, MessageKey::ClearRecentSearches)).size(theme::meta_s(tokens, sc)))
-            .on_press(Message::AskClearRecentSearches)
-            .style(components::outlined(tokens))
-            .into()
+        snora::control(
+            text(tr(locale, MessageKey::ClearRecentSearches)).size(theme::meta_s(tokens, sc)),
+        )
+        .on_press(Message::AskClearRecentSearches)
+        .style(components::outlined(tokens))
+        .into()
     }
 }
 
@@ -1541,7 +1545,6 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
     let locale = state.locale;
     let tokens = &state.tokens;
     let sc = state.text_scale;
-    let body = theme::body_s(tokens, sc);
 
     // Task 118: theme is a choice too, shown as `components::choice`
     // (the chosen option marked, none drawn disabled) -- language and
@@ -1574,8 +1577,7 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
         text_scale_choice_row(state),
         // Accessibility: a switch, and what it does beneath it.
         components::switch(
-            tokens,
-            body,
+            &state.snora_tokens,
             "reduce-motion",
             tr(locale, MessageKey::SettingsReduceMotion),
             state.reduced_motion,
@@ -1595,8 +1597,7 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
             .line_height(theme::body_lh(tokens)),
         // RFC-042: Remember recent searches, a switch, and its note.
         components::switch(
-            tokens,
-            body,
+            &state.snora_tokens,
             "remember-recent-searches",
             tr(locale, MessageKey::RememberRecentSearches),
             state.remember_recent_searches,
@@ -1608,8 +1609,7 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
         recent_searches_clear_control(state),
         // Advanced view: a switch (its label is the heading), and its hint.
         components::switch(
-            tokens,
-            body,
+            &state.snora_tokens,
             "advanced-view",
             tr(locale, MessageKey::SettingsAdvancedHeading),
             state.show_advanced,

@@ -28,7 +28,7 @@ use crate::i18n::{Locale, MessageKey, tr};
 use crate::state::Message;
 use crate::theme;
 use iced::widget::{button, column, container, row, text};
-use iced::{Alignment, Background, Border, Color, Element, Padding, Shadow};
+use iced::{Alignment, Background, Border, Element, Padding, Shadow};
 use orbok_search::MatchBadge;
 use snora::design::style::button as btn_style;
 use snora::design::style::color::to_iced_color;
@@ -134,12 +134,72 @@ pub struct ChoiceOption {
     pub on_press: Message,
 }
 
+/// A `radio_group` option's own value: the index back into the original
+/// `Vec<ChoiceOption>`, so `on_select` can look up that option's own
+/// `on_press` message, and the label it renders as (`radio_group` draws
+/// `T::to_string()` directly -- see [`RadioLabel`]'s own `Display`).
+/// Compared and selected by index alone: every real `choice` call site
+/// gives each option a distinct label, but index equality is what the
+/// group's own "which one is this" logic should mean, not a coincidence
+/// of two options reading the same.
+#[derive(Clone, PartialEq)]
+struct RadioLabel {
+    index: usize,
+    label: std::rc::Rc<str>,
+}
+
+impl std::fmt::Display for RadioLabel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
 /// The one way to show a choice of several (see the block above).
+///
+/// Task 151 §2.1/§2.2: `snora::radio_group` has no way to disable a
+/// single option while the rest of its own group stays live -- its own
+/// `disabled(bool)` is group-wide only (checked at the source,
+/// `snora_widgets::form::RadioGroup`: one `disabled: bool` field, no
+/// per-option state at all). orbok's one choice that needs exactly
+/// that (Settings/Search's search-mode row: Conceptual alone disabled
+/// without a model, Auto and Exact staying live) cannot move to
+/// `radio_group` without losing that -- so it doesn't move. Per the
+/// task's own §2.2 ("if `radio_group` can't do one of these, stop and
+/// report... don't patch around it"), this function keeps the exact
+/// original plain-button implementation for that one case (still not
+/// a Tab stop) and uses `radio_group` for every other call, detected
+/// here, not chosen per call site, so no caller needs to know which
+/// path its own options take.
 pub fn choice<'a>(
     tokens: &Tokens,
     size: iced::Pixels,
     options: Vec<ChoiceOption>,
 ) -> Element<'a, Message> {
+    if options.iter().all(|option| option.available) {
+        let labels: Vec<RadioLabel> = options
+            .iter()
+            .enumerate()
+            .map(|(index, option)| RadioLabel {
+                index,
+                label: option.label.as_str().into(),
+            })
+            .collect();
+        let selected = options
+            .iter()
+            .position(|option| option.chosen)
+            .map(|index| labels[index].clone());
+        let messages: Vec<Message> = options.into_iter().map(|option| option.on_press).collect();
+        return snora::design::radio_group(
+            tokens,
+            labels,
+            selected.as_ref(),
+            move |picked: RadioLabel| messages[picked.index].clone(),
+            snora::LayoutDirection::Ltr,
+        )
+        .horizontal(true)
+        .into();
+    }
+
     let mut row = hrow![].spacing(tokens.spacing.xs);
     for option in options {
         let t = tokens.clone();
@@ -183,74 +243,39 @@ pub fn switch_id(name: &'static str) -> iced::widget::Id {
 
 /// The one way to show an on/off setting (see the block above): the label and
 /// the switch are one widget.
+///
+/// Task 151 §2.1: `iced::widget::toggler` (no Tab stop, no keyboard input)
+/// becomes `snora::design::toggler` -- one Tab stop, Enter/Space flips it,
+/// a focus ring, and a target no smaller than `tokens.targets.min` built
+/// in (the design path's own doc comment: "the ring and the minimum
+/// target are the tokens'"), so the manual `.size(tokens.targets.min)`
+/// Task 140 §3 once needed here is gone with it. No `.style(..)`
+/// override exists on this control (unlike `snora::control`), so the
+/// on/off colours are now snora's own design-path defaults, drawn from
+/// the same tokens: on is `accent`/`accent_text` -- unchanged from
+/// `switch_style`'s own choice -- off is an outlined `text_secondary`
+/// track with a `text_primary` thumb, which was `switch_style`'s one
+/// real difference (a filled `text_secondary` track before). That
+/// outlined-when-off shape is the same one `components::choice`'s own
+/// unchosen option already draws (`btn_style::secondary`), so this is
+/// not a new look in the app, just this control adopting the existing
+/// one. `switch_style` is gone; nothing else called it.
 pub fn switch<'a>(
-    tokens: &Tokens,
-    size: iced::Pixels,
+    tokens: &theme::SnoraTokens,
     name: &'static str,
     label: &str,
     is_on: bool,
     on_toggle: impl Fn(bool) -> Message + 'a,
 ) -> Element<'a, Message> {
-    let t = tokens.clone();
-    // Task 140 §3: the toggler's own `size` (its track/knob height, the
-    // widget's real governing dimension -- `text_size` is independent)
-    // grown to `tokens.targets.min` (44.0) instead of `size.0 * 1.4`
-    // (~22.4 px at Default, measured before this). Deliberately not a
-    // `container` padding wrapper around an unchanged, smaller toggler:
-    // the whole labelled toggler is one click target
-    // (`a_switch_and_its_wrapped_label_stay_one_control`, clicking at
-    // either extreme of its own bounds toggles it), and padding around
-    // it would only make the *container* 44 px tall while leaving a
-    // dead, unclickable margin -- not a real 44 px hit area.
-    iced::widget::container(
-        iced::widget::toggler(is_on)
-            .label(label.to_string())
-            .on_toggle(on_toggle)
-            .size(tokens.targets.min)
-            .text_size(size)
-            .spacing(tokens.spacing.sm)
-            .style(move |_theme, status| switch_style(&t, is_on, status)),
+    snora::design::toggler(
+        tokens.for_snora_widget(),
+        is_on,
+        snora::LayoutDirection::Ltr,
     )
+    .label(label.to_string())
+    .on_toggle(on_toggle)
     .id(switch_id(name))
     .into()
-}
-
-/// The switch's colours, from the tokens: an accent track with the accent's own
-/// text colour for the knob when on; the secondary text colour for the track
-/// with the surface colour for the knob when off. Both pairs are contrast-tested
-/// (`tests/task118_choice_and_switch.rs`).
-pub(crate) fn switch_style(
-    tokens: &Tokens,
-    is_on: bool,
-    status: iced::widget::toggler::Status,
-) -> iced::widget::toggler::Style {
-    let (track, knob) = if is_on {
-        (tokens.palette.accent, tokens.palette.accent_text)
-    } else {
-        (tokens.palette.text_secondary, tokens.palette.surface)
-    };
-    let hovered = matches!(status, iced::widget::toggler::Status::Hovered { .. });
-    let track = to_iced_color(track);
-    iced::widget::toggler::Style {
-        background: Background::Color(if hovered {
-            Color {
-                r: (track.r - 0.06).max(0.0),
-                g: (track.g - 0.06).max(0.0),
-                b: (track.b - 0.06).max(0.0),
-                a: track.a,
-            }
-        } else {
-            track
-        }),
-        background_border_width: 0.0,
-        background_border_color: Color::TRANSPARENT,
-        foreground: Background::Color(to_iced_color(knob)),
-        foreground_border_width: 0.0,
-        foreground_border_color: Color::TRANSPARENT,
-        text_color: Some(to_iced_color(tokens.palette.text_primary)),
-        border_radius: None,
-        padding_ratio: 0.2,
-    }
 }
 
 // ── Control heights (Task 072) ────────────────────────────────────────────
@@ -539,7 +564,7 @@ pub fn result_card<'a>(
         card::surface(tokens, body)
     };
 
-    button(inner)
+    snora::control(inner)
         .on_press(on_select)
         .style(|_t, _s| iced::widget::button::Style::default())
         .into()
@@ -709,6 +734,14 @@ pub fn danger<'a>(
 /// caller to forget to scale. Uses the snora primary style function
 /// directly since `button::primary_maybe` takes `impl Into<String>`; icon
 /// content is an `Element`, not a string.
+///
+/// Task 151 §2.1: `iced::widget::button` (no Tab stop, no keyboard
+/// input) becomes `snora::control` -- the same `.padding(..)`/`.style(..)`/
+/// `.on_press(..)` chain unchanged, since `control` keeps the exact same
+/// builder shape, only adding a Tab stop, Enter/Space, a focus ring and
+/// `tokens.targets.min` as its own floor underneath whatever padding is
+/// given (the module comment above: "snora's own controls ... get the
+/// same floor from tokens.targets.min").
 pub fn icon_primary<'a>(
     tokens: &'a Tokens,
     sc: crate::theme::TextScale,
@@ -720,7 +753,7 @@ pub fn icon_primary<'a>(
     let size = theme::body_s(tokens, sc);
     let content = hrow![icon_text(glyph, size.0), text(label.to_string()).size(size),]
         .spacing(tokens.spacing.sm);
-    let mut b = button(content)
+    let mut b = snora::control(content)
         .padding(control_padding(tokens))
         .style(move |_theme, status| btn_style::primary(&t, status));
     if let Some(msg) = on {
@@ -732,7 +765,8 @@ pub fn icon_primary<'a>(
 /// An icon + label button using the secondary style.
 ///
 /// Task 136 §1.2: see [`icon_primary`]'s own comment -- the glyph scales
-/// with the label beside it.
+/// with the label beside it. Task 151 §2.1: see [`icon_primary`]'s own
+/// comment on `snora::control` too.
 pub fn icon_secondary<'a>(
     tokens: &'a Tokens,
     sc: crate::theme::TextScale,
@@ -744,7 +778,7 @@ pub fn icon_secondary<'a>(
     let size = theme::body_s(tokens, sc);
     let content = hrow![icon_text(glyph, size.0), text(label.to_string()).size(size),]
         .spacing(tokens.spacing.sm);
-    let mut b = button(content)
+    let mut b = snora::control(content)
         .padding(control_padding(tokens))
         .style(move |_theme, status| btn_style::secondary(&t, status));
     if let Some(msg) = on {
@@ -784,7 +818,7 @@ pub fn cleanup_row<'a>(
     let mut r = hrow![].spacing(tokens.spacing.sm);
     for (label, msg) in actions {
         r = r.push(
-            button(text(label.to_string()).size(theme::body_s(tokens, sc)))
+            snora::control(text(label.to_string()).size(theme::body_s(tokens, sc)))
                 .padding(Padding::from([tokens.spacing.md, tokens.spacing.lg]))
                 .style(outlined(tokens))
                 .on_press(msg),
@@ -889,7 +923,7 @@ pub fn chip<'a>(
         content = content.push(icon_text(glyph, size.0));
     }
     let t = tokens.clone();
-    button(content)
+    snora::control(content)
         .padding(Padding::from([tokens.spacing.xs, tokens.spacing.sm]))
         .style(move |_theme, status| btn_style::secondary(&t, status))
         .on_press(on_press)

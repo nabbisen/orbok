@@ -47,13 +47,19 @@
 //! would only re-derive math snora already guarantees by construction,
 //! which this module's own opening line says it does not do.
 //!
-//! The one place orbok computes a hover-state colour **itself**, independent of any snora style
-//! function, is `components::switch_style`'s own track-darkening on hover (`components.rs`).
-//! Checked and found out of scope, not merely unexamined: the toggler's track and knob are plain
-//! coloured shapes with no text drawn on them (the switch's own label sits beside the track, on
-//! the page's own background/surface, already covered by the pairs above); WCAG 1.4.3 (text
-//! contrast) does not apply to a shape with no text, and 1.4.11 (non-text UI boundaries) is
-//! already out of this module's own stated scope. So there is no new pair to add here either.
+//! `components::switch` used to compute its own hover-state track colour
+//! independent of any snora style function (`switch_style`, a hand-rolled
+//! darken-by-0.06). Task 151 §2.1 replaced it with `snora::design::toggler`,
+//! which has no `.style(..)` override at all -- its colours, hovered and
+//! pressed included, are entirely snora's own, the same RFC-129 guarantee
+//! as above. `switch_style` is gone. Even while it existed, it would not
+//! have needed a pair here: the toggler's track and knob are plain
+//! coloured shapes with no text drawn on them (the switch's own label
+//! sits beside the track, on the page's own background/surface, already
+//! covered by the pairs above) -- WCAG 1.4.3 (text contrast) does not
+//! apply to a shape with no text, and 1.4.11 (non-text UI boundaries) is
+//! already out of this module's own stated scope.
+//!
 //! `text_muted` is **not rendered by orbok at all** — this comment is its only
 //! occurrence in the tree. It is therefore absent from the pairs below because
 //! there is nothing to audit, not because it is exempt.

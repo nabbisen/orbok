@@ -24,7 +24,7 @@ use crate::state::{
 };
 use crate::theme;
 use crate::views::{language_choice_row, text_scale_choice_row, title};
-use iced::widget::{button, column, container, progress_bar, text, text_input};
+use iced::widget::{column, container, progress_bar, text, text_input};
 use iced::{Element, Length, Padding};
 use snora::design::Tokens;
 use snora::lucide;
@@ -81,13 +81,13 @@ fn choose_folder_button(
     };
     let press = (!state.wizard_picker_in_progress).then_some(Message::WizardChooseFolder);
     if filled {
-        button(content())
+        snora::control(content())
             .padding(control_padding(tokens))
             .on_press_maybe(press)
             .style(components::filled(tokens))
             .into()
     } else {
-        button(content())
+        snora::control(content())
             .padding(control_padding(tokens))
             .on_press_maybe(press)
             .style(components::outlined(tokens))
@@ -234,7 +234,7 @@ fn page_setup<'a>(
                     .map_or("multilingual-e5-small", |offer| offer.model_name),
             )
             .size(theme::meta_s(tokens, sc)),
-            button(
+            snora::control(
                 hrow![
                     icon_text(char::from(lucide::Download), 13.0),
                     text(tr(locale, MessageKey::WizardDownloadAction))
@@ -305,9 +305,11 @@ fn page_setup<'a>(
 
     // ── Tertiary action: skip ─────────────────────────────────────────
     col = col.push(
-        button(text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)))
-            .on_press(Message::WizardSkip)
-            .style(components::outlined(tokens)),
+        snora::control(
+            text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),
+        )
+        .on_press(Message::WizardSkip)
+        .style(components::outlined(tokens)),
     );
 
     wizard_page(tokens, col)
@@ -378,12 +380,12 @@ fn page_download_consent<'a>(
         ))
         .size(theme::body_s(tokens, sc)),
         hrow![
-            button(
+            snora::control(
                 text(tr(locale, MessageKey::ModelConsentConfirm)).size(theme::body_s(tokens, sc)),
             )
             .on_press(Message::ConfirmModelDownload)
             .style(components::filled(tokens)),
-            button(
+            snora::control(
                 text(tr(locale, MessageKey::ModelConsentCancel)).size(theme::body_s(tokens, sc)),
             )
             .on_press(Message::CancelModelDownload)
@@ -461,7 +463,7 @@ fn page_downloading<'a>(
         )
     } else {
         Element::from(
-            button(
+            snora::control(
                 text(tr(locale, MessageKey::WizardActionCancelDownload))
                     .size(theme::meta_s(tokens, sc)),
             )
@@ -498,12 +500,16 @@ fn page_download_failed(
         text(detail)
             .size(theme::body_s(tokens, sc))
             .line_height(theme::body_lh(tokens)),
-        button(text(tr(locale, MessageKey::ModelDownloadRetry)).size(theme::body_s(tokens, sc)),)
-            .on_press(Message::RetryModelDownload)
-            .style(components::filled(tokens)),
-        button(text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),)
-            .on_press(Message::WizardSkip)
-            .style(components::outlined(tokens)),
+        snora::control(
+            text(tr(locale, MessageKey::ModelDownloadRetry)).size(theme::body_s(tokens, sc)),
+        )
+        .on_press(Message::RetryModelDownload)
+        .style(components::filled(tokens)),
+        snora::control(
+            text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),
+        )
+        .on_press(Message::WizardSkip)
+        .style(components::outlined(tokens)),
     ]
     .spacing(tokens.spacing.md);
     wizard_page(tokens, col)
@@ -542,7 +548,7 @@ fn page_checked<'a>(
 
     if all_ok {
         col = col.push(
-            button(
+            snora::control(
                 hrow![
                     icon_text(char::from(lucide::CheckCircle), 13.0),
                     text(tr(locale, MessageKey::WizardActionUseModel))
@@ -581,7 +587,7 @@ fn page_checked<'a>(
 
     col = col.push(
         hrow![
-            button(
+            snora::control(
                 hrow![
                     icon_text(char::from(lucide::ArrowLeft), theme::meta_s(tokens, sc).0),
                     text(tr(locale, MessageKey::WizardBack)).size(theme::meta_s(tokens, sc)),
@@ -590,9 +596,11 @@ fn page_checked<'a>(
             )
             .on_press(Message::WizardBack)
             .style(components::outlined(tokens)),
-            button(text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)))
-                .on_press(Message::WizardSkip)
-                .style(components::outlined(tokens)),
+            snora::control(
+                text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc))
+            )
+            .on_press(Message::WizardSkip)
+            .style(components::outlined(tokens)),
         ]
         .spacing(tokens.spacing.sm)
         .wrap(),
@@ -638,7 +646,7 @@ fn page_ready<'a>(
                 )
                 .push(
                     hrow![
-                        button(
+                        snora::control(
                             hrow![
                                 icon_text(char::from(lucide::CheckCircle), 13.0),
                                 text(tr(locale, MessageKey::WizardActionUseModel))
@@ -648,7 +656,7 @@ fn page_ready<'a>(
                         )
                         .on_press(Message::WizardAccept)
                         .style(components::filled(tokens)),
-                        button(
+                        snora::control(
                             hrow![
                                 icon_text(
                                     char::from(lucide::ArrowLeft),
@@ -680,7 +688,7 @@ fn page_ready<'a>(
                         .line_height(theme::body_lh(tokens)),
                 )
                 .push(
-                    button(
+                    snora::control(
                         text(tr(locale, MessageKey::ModelLoadRetry))
                             .size(theme::body_s(tokens, sc)),
                     )
@@ -690,7 +698,7 @@ fn page_ready<'a>(
                 // Task 059: a way out. The model stays saved, so the next
                 // startup tries to load it again.
                 .push(
-                    button(
+                    snora::control(
                         text(tr(locale, MessageKey::WizardActionSkip))
                             .size(theme::meta_s(tokens, sc)),
                     )
@@ -706,7 +714,7 @@ fn page_ready<'a>(
                         .line_height(theme::body_lh(tokens)),
                 )
                 .push(
-                    button(
+                    snora::control(
                         text(tr(locale, MessageKey::ModelPersistenceRetry))
                             .size(theme::body_s(tokens, sc)),
                     )
@@ -715,7 +723,7 @@ fn page_ready<'a>(
                 )
                 // Task 059: a way out of a save that keeps failing.
                 .push(
-                    button(
+                    snora::control(
                         text(tr(locale, MessageKey::WizardActionSkip))
                             .size(theme::meta_s(tokens, sc)),
                     )

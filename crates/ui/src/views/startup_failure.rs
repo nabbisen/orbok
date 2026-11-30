@@ -11,7 +11,7 @@ use crate::i18n::{Locale, MessageKey, startup_failed_data_folder_body, tr};
 use crate::theme::{self, TextScale, Theme};
 use iced::keyboard::Key;
 use iced::keyboard::key::Named;
-use iced::widget::{button, column, container, text};
+use iced::widget::{column, container, text};
 use iced::{Element, Length, Padding};
 use snora::design::Tokens;
 
@@ -91,7 +91,7 @@ impl StartupFailureScreen {
             text(self.body())
                 .size(theme::body_s(tokens, sc))
                 .line_height(theme::body_lh(tokens)),
-            button(
+            snora::control(
                 text(tr(self.locale, MessageKey::StartupFailedClose))
                     .size(theme::body_s(tokens, sc))
             )
