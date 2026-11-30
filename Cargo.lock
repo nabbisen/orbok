@@ -4661,13 +4661,12 @@ dependencies = [
 
 [[package]]
 name = "snora"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbfa27aba478d167aff0be58532b5b9438d2c8f93dd9b33b52433653d51e9308"
+checksum = "bf85200051186d053bcfbb3a86e5de6548869499823308ad04d138c15823ea4c"
 dependencies = [
  "iced",
  "iced_runtime",
- "lucide-icons",
  "snora-core",
  "snora-design",
  "snora-interaction",
@@ -4677,24 +4676,24 @@ dependencies = [
 
 [[package]]
 name = "snora-core"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aafe6040447770bd23e0665c67270c7b8275f04b3cb6ccb69a919152288700da"
+checksum = "36e699c2d3b9ae86806d54111bbf3f4e13c413d3c009344ca20309108fa6b0d0"
 dependencies = [
  "lucide-icons",
 ]
 
 [[package]]
 name = "snora-design"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92ba286470e0002bd93c6e3d0dbed9d03f66eb2180599e7fe7da6c842764b84f"
+checksum = "8a72a84119311e2a616a4337ef43a649ae7da6084e24b2308730b5a88b13492f"
 
 [[package]]
 name = "snora-interaction"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab0174cf0fbd87b11f6ea6ea063f8469b7222a1b40ba41aeebda00ccffb53436"
+checksum = "6b78509fce63e2ada6ddcd975832ff829b12e4db7f74166c7ab3c4339122506f"
 dependencies = [
  "iced",
  "iced_core",
@@ -4702,9 +4701,9 @@ dependencies = [
 
 [[package]]
 name = "snora-style"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "984bba410ae2869ea0398d8fae44b6a86b0ba0f74846d60ce5b9cd7e465cc1bb"
+checksum = "87c832406b29bb90a4f6a76e91856332b9ea465318edfeb69f9338414544f874"
 dependencies = [
  "iced",
  "snora-design",
@@ -4712,9 +4711,9 @@ dependencies = [
 
 [[package]]
 name = "snora-widgets"
-version = "0.57.0"
+version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3665759f3f3b7a9cff1fc8eee26619717a6bc6d482d2c93b99a5930d1015c6d6"
+checksum = "e55d05bfc133491f7beccc7c59b38e037a6612edb6d3e47f0a53b2ef91379f33"
 dependencies = [
  "iced",
  "lucide-icons",

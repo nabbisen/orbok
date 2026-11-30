@@ -427,6 +427,7 @@ pub(crate) fn friendly_notice<'a>(
         tokens.for_snora_widget(),
         notice.tone(),
         notice.body(locale).to_string(),
+        snora::LayoutDirection::Ltr,
     )
     .title(notice.title(locale).to_string());
     // Task 060: a labelled action renders only when its raise site stored the

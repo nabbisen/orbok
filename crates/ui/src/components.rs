@@ -764,7 +764,13 @@ pub fn job_progress<'a>(
     label: &'a str,
     value: Option<f32>,
 ) -> Element<'a, Message> {
-    progress::row(tokens.for_snora_widget(), label, value, Tone::Accent)
+    progress::row(
+        tokens.for_snora_widget(),
+        label,
+        value,
+        Tone::Accent,
+        snora::LayoutDirection::Ltr,
+    )
 }
 
 // ── Cleanup action button row ─────────────────────────────────────────────
@@ -854,6 +860,7 @@ pub fn removable_chip<'a>(
         on_change,
         Some(on_clear),
         tooltip.to_string(),
+        snora::LayoutDirection::Ltr,
     )
 }
 

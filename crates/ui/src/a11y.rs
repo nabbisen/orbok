@@ -26,6 +26,34 @@
 //!   below for why, and for the measured numbers that would already
 //!   clear 3:1 if that ever changes.
 //!
+//! ## Hovered and pressed states (Task 151 §3, snora 0.63+, RFC-129)
+//!
+//! `icon_primary`, `icon_secondary` and `components::choice` all draw
+//! their hovered/pressed look by calling `snora::design::style::button::
+//! {primary,secondary}(tokens, status)` directly -- the exact functions
+//! `components::primary`/`secondary` (and snora's own prefab buttons)
+//! already call, which snora's own contrast enforcement (RFC-063)
+//! covers. From snora 0.63, every one of those functions holds its
+//! label to the palette's own text-contrast level (4.5:1 AA / 7:1 AAA)
+//! on every neutral surface in **every** hovered/pressed state, for
+//! **whatever `Tokens` it is given** -- not a fixed lookup table, but a
+//! total, swept search over the tokens it is actually called with
+//! (`snora_style::state::shifted`, read at the source: "every preset is
+//! swept... It is never the resting colour, and it never panics").
+//! That is a live guarantee over orbok's own `light_aaa`/`dark_aaa`/
+//! high-contrast presets too, the same presets this module's own
+//! [`audit`] already runs against -- so adding `RENDERED_PAIRS` entries
+//! for icon_primary/icon_secondary/choice's hovered/pressed colours
+//! would only re-derive math snora already guarantees by construction,
+//! which this module's own opening line says it does not do.
+//!
+//! The one place orbok computes a hover-state colour **itself**, independent of any snora style
+//! function, is `components::switch_style`'s own track-darkening on hover (`components.rs`).
+//! Checked and found out of scope, not merely unexamined: the toggler's track and knob are plain
+//! coloured shapes with no text drawn on them (the switch's own label sits beside the track, on
+//! the page's own background/surface, already covered by the pairs above); WCAG 1.4.3 (text
+//! contrast) does not apply to a shape with no text, and 1.4.11 (non-text UI boundaries) is
+//! already out of this module's own stated scope. So there is no new pair to add here either.
 //! `text_muted` is **not rendered by orbok at all** — this comment is its only
 //! occurrence in the tree. It is therefore absent from the pairs below because
 //! there is nothing to audit, not because it is exempt.

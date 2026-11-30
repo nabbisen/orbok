@@ -86,3 +86,35 @@ fn task140_semibold_headings() {
         );
     }
 }
+
+/// Task 151: the unsent sidebar request's two questions (`.git-exclude/
+/// upstream/snora/send/draft/orbok-snora-request-0.58.0-labelled-rail-
+/// 2026-11-11.md`), answered against snora 0.67. ×1.0 and ×2.0, both
+/// languages, headless.
+#[test]
+#[ignore]
+fn task151_sidebar_request_pictures() {
+    let _guard = iced_test_guard();
+    for &locale in Locale::ALL {
+        let name = match locale {
+            Locale::En => "en",
+            Locale::Ja => "ja",
+        };
+        snapshot(
+            search_app,
+            locale,
+            TextScale::Default,
+            REFERENCE,
+            "task151",
+            &format!("sidebar-request-default-{name}"),
+        );
+        snapshot(
+            search_app,
+            locale,
+            TextScale::Largest,
+            REFERENCE,
+            "task151",
+            &format!("sidebar-request-largest-{name}"),
+        );
+    }
+}

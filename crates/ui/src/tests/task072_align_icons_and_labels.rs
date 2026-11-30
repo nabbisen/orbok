@@ -10,10 +10,12 @@ use crate::tests::iced_test_guard;
 use crate::views;
 use iced_test::simulator;
 
-/// The dismiss control snora's `Notice` renders: since snora 0.51, with the
-/// `lucide-icons` feature, a lucide `X` (before that, the text "×").
+/// The dismiss control snora's `Notice` renders: the text "×" -- since snora
+/// 0.66, a Cargo feature never changes what snora's own marks draw (the
+/// `lucide-icons` feature only ever affected orbok's own `Icon::Lucide`
+/// glyphs), so this is no longer conditional on it.
 fn dismiss() -> String {
-    char::from(snora::lucide::X).to_string()
+    "×".to_string()
 }
 
 /// §4 test 2: a notice with a stored action shows the action **and** the

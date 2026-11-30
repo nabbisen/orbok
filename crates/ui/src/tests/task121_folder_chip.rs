@@ -26,8 +26,10 @@ fn state(locale: Locale) -> AppState {
     state
 }
 
+/// The mark snora's own chip draws: the text "×" -- since snora 0.66, a
+/// Cargo feature never changes what snora's own marks draw.
 fn x() -> String {
-    char::from(snora::lucide::X).to_string()
+    "×".to_string()
 }
 
 /// §3.1: the `×` clears the folder and **keeps the query**.
