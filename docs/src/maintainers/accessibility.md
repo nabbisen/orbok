@@ -205,11 +205,10 @@ describing as covered.
 
 ### 2.1.1 Keyboard
 
-**Status: Met, for keyboard reachability — one reported, upstream gap
-remains.** Updated 2026-11-30 (Task 151) after Tasks 024/027/035 first
-closed the walkthrough-blocking defect and a defined remainder (history
-preserved below, not deleted: it explains *why* the fix was a binding map
-first and a focus-target problem second).
+**Status: Met.** Updated 2026-11-30 (Task 151, Review 328) after Tasks
+024/027/035 first closed the walkthrough-blocking defect and a defined
+remainder (history preserved below, not deleted: it explains *why* the
+fix was a binding map first and a focus-target problem second).
 
 **The fact that drove the remainder is now only half true:**
 
@@ -227,10 +226,20 @@ first and a focus-target problem second).
 3. **Only `text_input`/`text_editor` implement iced's own `Focusable`
    trait** in `iced_widget-0.14.2` — unchanged. But Task 151 §2.1/§2.2
    rebuilt every plain `iced::widget::button` with an `on_press` as
-   `snora::control`, `snora::design::toggler` or `snora::radio_group`,
-   each of which registers a focus target through **snora's own** focus
-   system (`snora_interaction`), which `traverse`'s operation walks.
-   Tab now reaches those controls too, not only the 4 text inputs.
+   `snora::control` or `snora::design::toggler`, each of which
+   registers a focus target through **snora's own** focus system
+   (`snora_interaction`), which `traverse`'s operation walks. Tab now
+   reaches those controls too, not only the 4 text inputs.
+   **`components::choice` is one `snora::control` per option**, not
+   `snora::radio_group` — Review 328 §3.1 rejected `radio_group` after
+   Task 151 §2.1/§2.2 first tried it: it sizes a multi-option group's
+   outer bounds, not each option's own, and disables a whole group,
+   not one option, confirmed against real orbok choices (see §2.5.8
+   below). Arrow-key movement between a choice's own options, the one
+   thing `radio_group` would have given up for, is given up instead:
+   Tab, Shift+Tab, Enter and Space reaching and choosing every option
+   is what "reachable by keyboard" requires, and `snora::control` per
+   option gets there without `radio_group`'s two gaps.
 
 **Why the original tests did not catch the pre-Task-151 gap, and what
 replaced them:** `crates/ui/src/tests/a11y.rs` asserted that
@@ -257,14 +266,13 @@ navigation/list/dialog surface:
 | `Ctrl/Cmd + K` | Focus Search view |
 | `Ctrl/Cmd + ,` | Open Settings |
 | `Ctrl/Cmd + 1`..`6` | Jump directly to a view, in the sidebar/tab-bar order (Task 124): 1 Search, 2 Folders, 3 Preparing, 4 Models, 5 Settings, 6 Storage |
-| `Tab` / `Shift+Tab` | Move focus among **every real control on the page** (Task 151): the 4 text inputs, and every `snora::control`/`toggler`/`radio_group` -- not only the text inputs, as before Task 151 |
+| `Tab` / `Shift+Tab` | Move focus among **every real control on the page** (Task 151): the 4 text inputs, and every `snora::control`/`toggler` -- not only the text inputs, as before Task 151. Each choice option is its own stop (no arrow-key movement within a choice -- see §2.1.1's "Only `text_input`/`text_editor`..." point above) |
 | `Escape` | Close overlay / dismiss notice / **skip or back out of the wizard** / **cancel an in-progress model download** / cancel a confirm dialog / clear a list selection (priority order, first match wins) |
 | `Enter` (search input focused) | Submit search |
 | `Enter` (not typing) | Confirm whichever dialog/wizard page/list selection is active, if any (§ below) — on the Setup page this downloads the reviewed model |
-| `Enter` / `Space` on a focused control (Task 151) | Press it -- the same message its own click sends |
+| `Enter` / `Space` on a focused control (Task 151) | Press it -- the same message its own click sends; on a chosen choice option, `AlreadyChosen` (no-op), same as before Task 151 |
 | `Arrow Down`/`Up` (Search view, not typing) | Select next/previous result |
 | `Arrow Down`/`Up` (Folders view, not typing) | Select next/previous source |
-| `Arrow` keys on a focused `radio_group` (Task 151) | Move *and select* among that choice's own options, wrapping |
 | `Ctrl/Cmd + R` (Folders view, source selected) | Manual refresh for the selected source — "Check again" (missing/permission-denied) or "Prepare again" (active), mirroring the mouse-only button `sources_view` renders per source state (Task 035) |
 
 **The wizard — the walkthrough's actual blocker — is fixed.** `Escape` on
@@ -301,18 +309,20 @@ the actual need it existed for (every action reachable somehow) a
 different way — one general mechanism (Tab), not ~19 individual
 bindings.
 
-**What remains genuinely unreachable by keyboard, upstream-blocked, not
-orbok's to patch (Task 151 §2.2's own reported gap):** Settings/Search's
-search-mode row (Auto / Keyword / By meaning) while "By meaning" is
-unavailable (no model configured). `components::choice` keeps its
-original plain-button implementation for exactly that one state, because
-`snora::radio_group` has no way to disable a single option while the rest
-of its own group stays live (`disabled()` is group-wide only, confirmed
-at the source, `snora_widgets::form::RadioGroup`). Once a model is
-configured the row is a real `radio_group` and fully reachable, asserted
-both ways by
-`task151_keyboard_matrix::the_search_mode_choice_is_focusable_only_when_every_option_is_available`.
-Reported to snora as a letter candidate rather than patched around.
+**Nothing remains genuinely unreachable in the sense 2.1.1 used to mean
+it.** Task 151 §2.1/§2.2 first tried `snora::radio_group` for
+`components::choice`, which could not disable a single option (Settings/
+Search's search-mode row: "By meaning" alone, without a model) while
+the rest of its own group stayed reachable -- Review 328 §3.1 rejected
+that design and rebuilt `choice` from one `snora::control` per option
+instead. Each option is now its own independent Tab stop: an
+unavailable option (still just "By meaning", before a model is
+configured) is shown, drawn disabled, and is correctly **not** a Tab
+stop -- the normal behaviour of a disabled control, not a half-reachable
+page. Every *available* option, including on that same row, is reachable
+regardless of the others' state, asserted at
+`task151_keyboard_matrix::the_search_page_s_controls_are_focusable` for
+the fixture where it matters (no model configured, orbok's own default).
 
 ### 2.1.2 No Keyboard Trap
 
@@ -338,16 +348,23 @@ buttons as outside any order because they were outside Tab's reach
 entirely. Task 151 §2.1/§2.2 put every real control inside Tab's reach,
 so this criterion now covers the whole interface, not a quarter of it.
 orbok's column-based layouts match visual reading order throughout, and
-`snora::radio_group`'s own options are reached by arrow keys within one
-Tab stop, in the same order they are drawn.
+each choice option (`components::choice`, one `snora::control` per
+option since Review 328 §3.1) is its own Tab stop, in the same order the
+options are drawn -- not a `radio_group` with arrow-key movement within
+one stop, which Task 151 first tried and Review 328 rejected (§2.1.1,
+§2.5.8).
 
 **What this status does not claim:** that the resulting Tab *order* has
-been exhaustively verified end to end. `task151_keyboard_matrix.rs`
-confirms every real control is a genuine focus target (the half
-`iced_test::Simulator` can check headlessly — see 2.1.1), not that
-pressing Tab visits them in reading order one at a time; that needs a
-real event loop (2.1.1's own note on this). The manual walkthrough below
-is where reading order is actually exercised.
+been exhaustively verified end to end by an automated test alone.
+`task151_keyboard_matrix.rs` confirms two things headlessly: every real
+control is a genuine focus target, and (since Review 328 §3.3) the order
+`Simulator::find`'s own tree walk reports Focusable candidates in --
+which is the same order `traverse`'s own operation walks the same tree
+-- matches each page's expected reading order. What it still cannot
+show is that running `traverse`'s `Task` actually *moves* focus there,
+one key press at a time, in a real event loop (2.1.1's own note on
+this). The manual walkthrough below is where that composition is
+actually exercised.
 
 ### 2.4.7 Focus Visible
 
@@ -375,7 +392,7 @@ blocked:
 
 | Focus owned by | Ring renderable? | Status |
 |---|---|---|
-| **snora** — every `snora::control`/`toggler`/`radio_group` reached by `Tab` (Task 151) | **Yes** | snora's own focus ring, drawn from the same `Tokens` orbok already passes it; not orbok's to re-derive or audit (RFC-033 §5.2's own line, same reasoning `a11y.rs`'s module comment applies to contrast) |
+| **snora** — every `snora::control`/`toggler` reached by `Tab` (Task 151) | **Yes** | snora's own focus ring, drawn from the same `Tokens` orbok already passes it; not orbok's to re-derive or audit (RFC-033 §5.2's own line, same reasoning `a11y.rs`'s module comment applies to contrast) |
 | **orbok** — list selection (`selected_result_idx`, `selected_source`) | **Yes, today** | rendered via `components::selection_ring`, token-driven (Task 031) |
 | **iced** — the 4 text inputs reached by `Tab` | No — `Status` has no `Focused` variant | genuinely blocked |
 
@@ -389,12 +406,15 @@ pixel-for-pixel on every one of orbok's converted controls** — that is
 exactly the "running the Task actually moves focus, with a visible
 result" half `iced_test::Simulator` cannot check (2.1.1's own note); it
 is confirmed from snora's own source and RFC-116/134's own specification
-(a focus ring draws, built in to `control`/`toggler`/`radio_group`'s own
-rendering, token-driven, not a caller-supplied override), not from a
-screenshot of orbok's own running window. A real-window capture was
-attempted for this task (`scripts/gui-session.sh`) and hit an unrelated,
-separately reported tooling regression (see the review request); this
-line should be revisited once that is fixed.
+(a focus ring draws, built in to `control`/`toggler`'s own rendering,
+token-driven, not a caller-supplied override), not from a screenshot of
+orbok's own running window. A real-window capture was attempted during
+Task 151 and, per Review 328 §2, broke the owner's own rule against
+floating or resizing a window on the shared desktop
+(`scripts/gui-session.sh start` refuses to run without `--host-resize`
+for exactly that reason, and it was passed anyway) -- not retried here.
+A real capture, when the owner's own Owner Task 007 is answered and the
+niri finding from it is addressed, is the way to close this line.
 
 **Adopted 2026-08-24 (Task 031).** `snora::design::FocusTokens` (`ring_width`,
 `ring_offset`, `ring_color`) drives `result_card`/`source_card`'s selected-state
@@ -423,12 +443,12 @@ What we provide:
   is about focus being *visible*, not present.
 - `focus_traverse` (`snora::keyboard::traverse`, Task 151) moves focus
   among every real control plus the 4 text inputs. iced's text inputs
-  render their own cursor/caret; every `snora::control`/`toggler`/
-  `radio_group` renders snora's own focus ring (Task 151) — the gap,
-  before Task 151 the whole non-text-input interface, is now only
-  the controls iced itself owns outright (the 4 text inputs' own
-  focus ring, as opposed to their caret, still has no `Focused` status
-  to render from).
+  render their own cursor/caret; every `snora::control`/`toggler`
+  (`components::choice` included, one `snora::control` per option)
+  renders snora's own focus ring (Task 151) — the gap, before Task 151
+  the whole non-text-input interface, is now only the controls iced
+  itself owns outright (the 4 text inputs' own focus ring, as opposed
+  to their caret, still has no `Focused` status to render from).
 - Both selection-model list views use `components::selection_ring`
   (`tokens.focus`-driven, Task 031) as a visible selection indicator: the
   search results list, and, since Task 024, the Folders view.
@@ -502,21 +522,40 @@ It is a glyph-sized control that snora pads to a target, and it is **measured**:
 above the 24 × 24 floor by 0.8 px in width. The recent-folder chips are still
 single `button`s (`components::chip`) whose whole face is the target.
 
-**Task 151 §2.2 finding: `radio_group` options are below orbok's own
-house floor (44 px, WCAG 2.5.5 AAA guideline), still above this
-criterion's own 24 px AA floor.** `snora::radio_group` wraps its whole
-group in one `skin.control`, whose own minimum governs the group's
-*outer* bounds, not each option's own row (confirmed at the source:
-every option is a bare `mouse_area` with no minimum of its own).
-With exactly one option the group's minimum is that option, so it still
-reaches 44; with two or more sharing the group — every converted choice
-except the single-option folder-scope case — each option's own row is
-only its label's height plus a fixed 6 px padding, measured at
-60.4 × 30.2 px for the "Large" text-size option
-(`task140_controls_are_at_least_44_square::a_choice_option_is_at_least_44_square`).
-30.2 clears this criterion's 24 px floor; it does not clear orbok's own
-stricter 44 px one. Reported to snora as a letter candidate rather than
-patched around (Task 151 §2.2's own "don't patch around it").
+**Task 151 §2.1/§2.2 first tried `snora::radio_group` for
+`components::choice`, and found it below orbok's own 44 px house floor
+(WCAG 2.5.5 AAA guideline), though still above this criterion's own
+24 px AA floor.** `radio_group` wraps its whole group in one
+`skin.control`, whose own minimum governs the group's *outer* bounds,
+not each option's own row (confirmed at the source: every option is a
+bare `mouse_area` with no minimum of its own). With exactly one option
+the group's minimum is that option, so it still reached 44; with two or
+more sharing the group, each option's own row was only its label's
+height plus a fixed 6 px padding, measured at 60.4 × 30.2 px for the
+"Large" text-size option. **Review 328 §3.1 rejected `radio_group` over
+this (and the §2.1.1 per-option-disable gap) and rebuilt `choice` from
+one `snora::control` per option**, each with its own 44 px padding —
+the same mechanism `icon_primary` already used. Re-checking that
+restored floor across Task 148's own full matrix (§3.2) found one more
+real gap, in two steps: a single-character Japanese label ("大", Large)
+measured 40 px wide with the padding `choice` had used since Task 140 §3
+(`[spacing.lg, spacing.md]`, asymmetric by design) — `spacing.md`'s
+horizontal padding did not add enough width for a one-glyph label.
+Moving it to `spacing.lg` on both axes (matching `control_padding`
+itself) closed that gap **on this machine's own font rendering**, but
+CI's own `ubuntu-latest` run of the same matrix (run `46432375110`)
+measured the same control at 42.656 px, still under 44: the same glyph
+renders narrower on that runner's own font stack, by enough to matter.
+Padding moved again, to `spacing.xl` on the horizontal axis (48 px of
+padding alone, added regardless of the glyph's own rendered width,
+rather than a number tuned against one measurement) — robust to the
+font-rendering variance between this machine and CI's three platforms,
+not just a fix for the one number CI happened to report. The matrix is
+green at every text size, language and window size, on every platform
+the gate runs on (`task148_layout_matrix.rs`'s own `Target::Control`,
+which measures the control's own bounds, not the bare label's —
+`task140_controls_are_at_least_44_square::
+a_choice_option_is_at_least_44_square` checks the same floor directly).
 
 ### 4.1.2 Name, Role, Value
 
@@ -538,8 +577,8 @@ These are owned, tracked decisions — not silent gaps.
 
 | Limitation | Criterion | Mitigation | Upstream |
 |---|---|---|---|
-| No `Focused` widget status → iced cannot tell a style closure that a widget **iced owns** is focused | 2.4.7 | Application-owned selection *does* render a ring today, `tokens.focus`-driven and correct per preset since Task 031 (`components::selection_ring`); every `snora::control`/`toggler`/`radio_group` renders **snora's own** focus ring since Task 151, which does not depend on iced exposing anything (snora owns the focus state itself, through its own widget tree); high-contrast themes | iced exposing focus state for widgets **it** owns directly — now only the 4 text inputs (their caret already shows focus; their *ring* does not). **Narrowed 2026-11-30 (Task 151)** — this row covered most of the interface before; see §2.4.7 |
-| `snora::radio_group` has no per-option `disabled` | 2.1.1 (a page partially unreachable), 2.5.8 (per-option target size below orbok's own, still above WCAG's) | None within orbok: the one affected choice (Settings/Search's search-mode row while degraded) keeps its original plain-button implementation rather than a worse keyboard story on a worked-around `radio_group` | Reported to snora as a letter candidate (Task 151 §2.2); `disabled()` is group-wide only at the source, confirmed, not assumed |
+| No `Focused` widget status → iced cannot tell a style closure that a widget **iced owns** is focused | 2.4.7 | Application-owned selection *does* render a ring today, `tokens.focus`-driven and correct per preset since Task 031 (`components::selection_ring`); every `snora::control`/`toggler` renders **snora's own** focus ring since Task 151, which does not depend on iced exposing anything (snora owns the focus state itself, through its own widget tree); high-contrast themes | iced exposing focus state for widgets **it** owns directly — now only the 4 text inputs (their caret already shows focus; their *ring* does not). **Narrowed 2026-11-30 (Task 151)** — this row covered most of the interface before; see §2.4.7 |
+| `snora::radio_group` sizes a multi-option group's own outer bounds, not each option's, and disables a whole group, not one option | 2.1.1, 2.5.8 | **Not used for `components::choice` at all** (Review 328 §3.1 rejected it after Task 151 §2.1/§2.2 first tried it): `choice` is one `snora::control` per option instead, which has neither gap | Reported to snora as a letter candidate (`.git-exclude/upstream/snora/send/draft/orbok-snora-request-0.67.0-radio-group-options-2026-11-30.md`); `radio_group` remains a real option for a future choice whose options genuinely never need per-option disabling or want arrow-key movement more than Tab-per-option |
 | AccessKit integration limited: iced 0.14 has no accessible-name API and no accessibility tree | 4.1.2, 1.1.1 | **None for icon-only controls** (their tooltip is visual only, see 1.1.1). Controls with a visible text label: the label is the name, and the i18n catalog is the source for when iced exposes it | iced roadmap item |
 | `FocusSearch` targets a view switch, not the input directly | 2.4.3 (operability) | Switches to Search view; user's next keypress reaches input | Task 024 found `iced_runtime::widget::operation::focus::<T>(id)` genuinely exists in iced 0.14 (used for `focus_next`/`focus_previous` there) — this row's original claim that no such Task exists at all was wrong. Retargeting `FocusSearch` at it directly is a small, separate follow-up (needs an `Id` assigned to the search input), not done here. |
 
@@ -576,18 +615,21 @@ version does extend it — the note's own condition.
    confirm the selection clears without removing it.
 5. **(Task 151) On the Folders view, `Tab` to "Add folder" and to the
    folder card's own "Prepare again"/"Remove from orbok" actions and its
-   coverage choice:** confirm each draws a focus ring, and Enter/Space
-   presses it (for the coverage choice, confirm the arrow keys move and
-   select between its two options).
+   coverage choice's own two options:** confirm each is its own Tab
+   stop, each draws a focus ring, and Enter/Space presses it (on the
+   already-chosen option, confirm it sends nothing visible -- the
+   same no-op as a mouse click there).
 6. **(Task 151) On the Settings view, `Tab` through the language, theme
-   and text-size choices, the two switches and "Clear recent searches":**
-   confirm each draws a focus ring; confirm the arrow keys move and select
-   within each choice, and Enter/Space toggles a switch.
-7. **(Task 151) On the Search view with a model configured, `Tab` to the
-   Mode row (Auto / Keyword / By meaning):** confirm it is reachable and
-   its arrow keys work. **Without a model configured, confirm it is
-   *not* reachable by Tab** — the known, reported gap (2.1.1), not a
-   regression to file again.
+   and text-size choices (every option its own stop), the two switches
+   and "Clear recent searches":** confirm each draws a focus ring, and
+   Enter/Space presses or toggles it.
+7. **(Task 151) On the Search view's Mode row (Auto / Keyword / By
+   meaning), with and without a model configured:** confirm every
+   *available* option is its own Tab stop and reachable either way
+   (Auto and Keyword always; By meaning only once a model is
+   configured). Confirm an unavailable option (By meaning, no model) is
+   shown but is **not** a Tab stop -- the normal behaviour of a disabled
+   control, not a gap to report.
 8. Trigger the Storage reset confirmation (mouse is fine to reach it —
    its own trigger button is not yet keyboard-bound, tracked in 2.1.1):
    confirm `Escape` cancels and `Enter` confirms.
@@ -674,6 +716,6 @@ its icon and label alone.
 | `escape_on_downloading_requests_cancellation_through_the_real_chain` | `crates/app/src/model_flow.rs` | `Escape`'s Message reaches `model_flow::reduce` and actually sets `cancelling` — the chain `keyboard_reachability.rs` cannot cover, since `CancelDownloadInProgress` is model_flow-owned, not `AppState`-owned (Task 027) |
 | `refresh_selected_source_by_keyboard` | `tests/keyboard_reachability.rs` | `Ctrl/Cmd+R` with a source selected fires `SourceRefreshRequested` for it (Task 035) |
 | `refresh_selected_source_by_keyboard_fails_without_the_binding` | `tests/keyboard_reachability.rs` | No selected source, or the wrong view, and `Ctrl/Cmd+R` does not fire (Task 035) |
-| `the_search_page_s_controls_are_focusable`, `the_folders_page_s_controls_are_focusable`, `the_settings_page_s_controls_are_focusable`, `the_wizard_s_first_screen_controls_are_focusable` | `tests/task151_keyboard_matrix.rs` | Every real on-press control across Task 148's own page fixtures is a genuine `Candidate::Focusable`, across the full text-size/locale/window matrix (Task 151) |
-| `the_search_mode_choice_is_focusable_only_when_every_option_is_available` | `tests/task151_keyboard_matrix.rs` | The one reported gap (2.1.1), confirmed both ways: reachable with every search-mode option available, not reachable while one is unavailable (Task 151) |
-| `a_choice_option_is_at_least_44_square` | `tests/task140_controls_are_at_least_44_square.rs` | Measures, rather than asserts, a `radio_group` option's real size after Task 151 (2.5.8's own recorded finding) |
+| `the_search_page_s_controls_are_focusable`, `the_folders_page_s_controls_are_focusable`, `the_settings_page_s_controls_are_focusable`, `the_wizard_s_first_screen_controls_are_focusable` | `tests/task151_keyboard_matrix.rs` | Every real on-press control across Task 148's own page fixtures is a genuine `Candidate::Focusable`, across the full text-size/locale/window matrix, search mode included even while one option is unavailable (Task 151, Review 328 §3.3) |
+| `the_search_page_s_focus_order`, `the_folders_page_s_focus_order`, `the_settings_page_s_focus_order`, `the_wizard_s_first_screen_focus_order` | `tests/task151_keyboard_matrix.rs` | The page's own Focusable order (a proxy for Tab order) matches its expected reading order, both locales (Review 328 §3.3) |
+| `a_choice_option_is_at_least_44_square` | `tests/task140_controls_are_at_least_44_square.rs` | A `components::choice` option (one `snora::control` per option since Review 328 §3.1) reaches the house 44 px floor (2.5.8) |
