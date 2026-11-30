@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Every control can now be reached and used by keyboard alone,**
+  not only the ones already covered:
+  - Icon-only actions, a search result's own card, a choice row, the
+    folder card's cleanup actions and every screen of the setup
+    wizard are each one real Tab stop. Enter and Space press them,
+    the same as a click; each control keeps the look it already had.
+  - Settings/Search's theme, text size and language choices, the
+    search-scope choice and the folder card's own coverage choice are
+    now one focus stop each, with the arrow keys moving between
+    options, instead of a row of separate buttons.
+  - The on/off switches ("Reduce motion", "Remember recent searches",
+    "Advanced view") are backed by a keyboard-reachable toggle
+    control.
+  - **Known limitation:** Settings/Search's search-mode row (Auto /
+    Keyword / By meaning) is not yet reachable by keyboard while "By
+    meaning" is unavailable (no model configured yet): disabling one
+    option while the rest of the same row stays usable needs
+    something the interface library cannot do today. Once a model is
+    configured, the whole row is reachable like any other choice.
+- **The two contrast limitations 0.31.0 stated below are closed**,
+  fixed upstream rather than by anything added here: every label the
+  interface library draws now holds its own palette's level (7:1 in
+  Light/Dark, 4.5:1 where that is the standard) in every state,
+  hovered and pressed buttons and an inactive tab's own label
+  included.
+
 ### Removed
 
 - The Arch Linux (AUR) recipes and the release workflow that would have
