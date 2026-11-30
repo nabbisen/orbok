@@ -2,7 +2,7 @@
 
 **Project:** orbok\
 **RFC:** 066\
-**Lifecycle stage:** orbok's own part landed in 0.31.0 (Task 140). Keyboard reach and snora 0.67 are on `main` (Task 151) but not accepted: §3 below is open.\
+**Lifecycle stage:** orbok's own part landed in 0.31.0 (Task 140). Keyboard reach and snora 0.67 landed on `main` and were accepted on 2026-12-01: §3 below is done (`bde976e`, `e314dd0`, `a541586`). Next: the closure record, once 0.32.0 ships.\
 **Primary owner:** `crates/ui/src/components.rs`, `crates/ui/src/views.rs`, `crates/ui/src/views/`, `crates/ui/src/shell.rs`, `crates/ui/src/tests/`\
 **RFC:** [`../accepted/066-easy-to-read-easy-to-use.md`](../accepted/066-easy-to-read-easy-to-use.md)
 
