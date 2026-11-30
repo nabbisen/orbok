@@ -97,6 +97,16 @@ struct Expect {
 enum Target {
     Text(String),
     Switch(&'static str),
+    /// A `snora::control` found by its own visible text -- measured as
+    /// the smallest `Candidate::Focusable` that contains the text, not
+    /// the bare text's own bounds. Added for Review 328 §3.2: a
+    /// `components::choice` option reaches its 44 px floor through the
+    /// *control's* own padding, same as `icon_primary`
+    /// (`task140_controls_are_at_least_44_square.rs`'s own "tightest
+    /// wrapping container" technique) -- `Target::Text`'s `min` would
+    /// measure the label alone and wrongly fail every real choice
+    /// option, which is exactly what this variant exists to avoid.
+    Control(String),
 }
 
 impl Target {
@@ -104,6 +114,7 @@ impl Target {
         match self {
             Target::Text(t) => format!("{t:?}"),
             Target::Switch(name) => format!("the {name} switch"),
+            Target::Control(t) => format!("the {t:?} control"),
         }
     }
 }
@@ -132,6 +143,13 @@ fn switch(name: &'static str) -> Expect {
 fn switch_min(name: &'static str, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Switch(name),
+        min: Some((w, h)),
+    }
+}
+
+fn control_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
+    Expect {
+        target: Target::Control(text.into()),
         min: Some((w, h)),
     }
 }
@@ -188,6 +206,44 @@ fn assert_matrix(view: iced::Element<'_, Message>, window: Size, what: &str, exp
                     .find(crate::components::switch_id(name))
                     .unwrap_or_else(|_| panic!("{what}: {describe} is not on the page"));
                 (found.bounds(), found.visible_bounds())
+            }
+            Target::Control(t) => {
+                let text_bounds = ui
+                    .find(t.as_str())
+                    .unwrap_or_else(|_| panic!("{what}: {describe} is not on the page"))
+                    .bounds();
+                type FocusableBounds = Vec<(Rectangle, Option<Rectangle>)>;
+                let focusables: Arc<Mutex<FocusableBounds>> = Arc::default();
+                let sink = focusables.clone();
+                let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+                    if let Candidate::Focusable {
+                        bounds,
+                        visible_bounds,
+                        ..
+                    } = c
+                    {
+                        sink.lock().unwrap().push((bounds, visible_bounds));
+                    }
+                    None
+                });
+                let focusables = focusables.lock().unwrap();
+                fn contains(outer: &Rectangle, inner: &Rectangle) -> bool {
+                    outer.x <= inner.x + 0.5
+                        && outer.y <= inner.y + 0.5
+                        && outer.x + outer.width >= inner.x + inner.width - 0.5
+                        && outer.y + outer.height >= inner.y + inner.height - 0.5
+                }
+                fn area(r: &Rectangle) -> f32 {
+                    r.width * r.height
+                }
+                focusables
+                    .iter()
+                    .filter(|(b, _)| contains(b, &text_bounds))
+                    .min_by(|(a, _), (b, _)| area(a).total_cmp(&area(b)))
+                    .copied()
+                    .unwrap_or_else(|| {
+                        panic!("{what}: {describe} has no Focusable control containing it")
+                    })
             }
         };
         assert!(
@@ -331,7 +387,15 @@ fn the_search_page_with_a_result_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SearchButton)));
-            expect.push(label(tr(locale, MessageKey::SearchModeAuto)));
+            // Task 140 §3, re-asserted after Review 328 §3.2: every
+            // choice option is its own `snora::control`, at least 44 px
+            // on its own, not a `radio_group` option sharing a group's
+            // outer minimum (Review 328 §3.1).
+            expect.push(if scale == TextScale::Default {
+                control_min(tr(locale, MessageKey::SearchModeAuto), 44.0, 44.0)
+            } else {
+                label(tr(locale, MessageKey::SearchModeAuto))
+            });
             expect.push(label("Quarterly report"));
             for window in window_sizes() {
                 assert_matrix(
@@ -384,8 +448,16 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
             let app = search_one_folder_app(locale, scale);
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
+            // "Documents" here is the folder chip (`removable_chip`,
+            // Task 121's own 24 px floor, not this one) -- only the
+            // scope choice beside it is a `components::choice` option
+            // (Task 140 §3, re-asserted after Review 328 §3.2).
             expect.push(label("Documents"));
-            expect.push(label(tr(locale, MessageKey::SearchScopeOnly)));
+            expect.push(if scale == TextScale::Default {
+                control_min(tr(locale, MessageKey::SearchScopeOnly), 44.0, 44.0)
+            } else {
+                label(tr(locale, MessageKey::SearchScopeOnly))
+            });
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
@@ -453,8 +525,16 @@ fn the_search_page_with_two_folders_and_no_location_matrix() {
             let app = search_two_folders_no_location_app(locale, scale);
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
-            expect.push(label("Documents"));
-            expect.push(label("Projects"));
+            // Both are `components::choice` options here (no location
+            // selected yet, so the existing-folders choice renders, not
+            // the chip) -- Task 140 §3, re-asserted after Review 328 §3.2.
+            if scale == TextScale::Default {
+                expect.push(control_min("Documents", 44.0, 44.0));
+                expect.push(control_min("Projects", 44.0, 44.0));
+            } else {
+                expect.push(label("Documents"));
+                expect.push(label("Projects"));
+            }
             expect.push(label(tr(locale, MessageKey::SearchFolderNotChosen)));
             for window in window_sizes() {
                 assert_matrix(
@@ -501,7 +581,12 @@ fn the_folders_page_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Sources);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SourcesAddFolder)));
-            expect.push(label(tr(locale, MessageKey::SearchScopeSubfolders)));
+            // Task 140 §3, re-asserted after Review 328 §3.2.
+            expect.push(if scale == TextScale::Default {
+                control_min(tr(locale, MessageKey::SearchScopeSubfolders), 44.0, 44.0)
+            } else {
+                label(tr(locale, MessageKey::SearchScopeSubfolders))
+            });
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
@@ -534,16 +619,21 @@ fn the_settings_page_matrix() {
             let app = settings_app(locale, scale);
             let mut expect = tab_bar_labels(locale, ViewId::Settings);
             expect.extend(sidebar_group_labels(locale));
+            // Task 140 §3, re-asserted after Review 328 §3.2: every
+            // `components::choice` option, at Default.
+            let choice_label = |key: MessageKey| {
+                if scale == TextScale::Default {
+                    control_min(tr(locale, key), 44.0, 44.0)
+                } else {
+                    label(tr(locale, key))
+                }
+            };
             expect.extend(
                 crate::theme::Theme::ALL
                     .iter()
-                    .map(|t| label(tr(locale, t.label_key()))),
+                    .map(|t| choice_label(t.label_key())),
             );
-            expect.extend(
-                TextScale::ALL
-                    .iter()
-                    .map(|t| label(tr(locale, t.label_key()))),
-            );
+            expect.extend(TextScale::ALL.iter().map(|t| choice_label(t.label_key())));
             expect.push(label(tr(locale, MessageKey::ClearRecentSearches)));
             // Task 140 §3: the house 44 px minimum, now met (the switch's
             // own `size` grew to `tokens.targets.min` -- `components::switch`'s

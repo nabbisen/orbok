@@ -1,19 +1,18 @@
 //! Task 118: a choice shows what is chosen, and an on/off setting is a switch.
 //! Two standards (`components.rs`, "How a setting is shown"). Each place that
 //! shows a choice is checked the same way: the chosen option is marked and its
-//! press does nothing, every other available option sends its own message --
-//! so no option is drawn disabled because it is current.
+//! press does nothing (`AlreadyChosen`), every other available option sends its
+//! own message -- so no option is drawn disabled because it is current.
 //!
-//! Task 151 §2.2: pressing the chosen option sends `Message::AlreadyChosen`
-//! only where `components::choice` keeps its original plain-button
-//! implementation (one call, orbok's own search-mode row, which needs a
-//! single option disabled without disabling the whole group --
-//! `snora::radio_group` cannot do that). Every other choice now builds a
-//! `radio_group`, whose own rule is that pressing the selected option
-//! publishes nothing at all, not a message that happens to do nothing
-//! (`snora_widgets::form`'s own doc comment: "a message that changes
-//! nothing is noise to every handler that logs or saves").
-//! `is_already_chosen`/`sends_nothing` below tell the two apart.
+//! Task 151 §2.1/§2.2 briefly moved most choices to `snora::radio_group`,
+//! whose own rule is that pressing the selected option publishes nothing
+//! at all, not `AlreadyChosen`. Review 328 §3.1 rejected `radio_group`
+//! here (it cannot keep every option at the house 44 px floor once a
+//! choice has company, nor disable a single option without disabling
+//! the whole group); `choice` is back to one `snora::control` per
+//! option, and every choice -- search mode included -- sends
+//! `AlreadyChosen` for its own chosen option again, the same as before
+//! Task 151.
 
 use crate::components::{ChoiceOption, choice, switch};
 use crate::i18n::{Locale, MessageKey, tr};
@@ -53,12 +52,6 @@ fn toggle(view: iced::Element<'_, Message>, name: &'static str, at: f32) -> Vec<
 
 fn is_already_chosen(messages: &[Message]) -> bool {
     matches!(messages, [Message::AlreadyChosen])
-}
-
-/// `radio_group`'s own rule for the already-selected option (see this
-/// file's own module comment).
-fn sends_nothing(messages: &[Message]) -> bool {
-    messages.is_empty()
 }
 
 /// The component: the chosen option carries a check icon to its left, is
@@ -152,7 +145,7 @@ fn settings_choices_show_what_is_chosen() {
             Locale::En
         };
         // Language: the current one is marked, the other switches.
-        assert!(sends_nothing(&click(
+        assert!(is_already_chosen(&click(
             views::settings_view(&state),
             locale.display_name()
         )));
@@ -164,7 +157,7 @@ fn settings_choices_show_what_is_chosen() {
         let dark = tr(locale, Theme::Dark.label_key());
         let light = tr(locale, Theme::Light.label_key());
         assert!(
-            sends_nothing(&click(views::settings_view(&state), dark)),
+            is_already_chosen(&click(views::settings_view(&state), dark)),
             "{locale:?}"
         );
         assert!(matches!(
@@ -174,7 +167,10 @@ fn settings_choices_show_what_is_chosen() {
         // Text size.
         let larger = tr(locale, TextScale::Larger.label_key());
         let normal = tr(locale, TextScale::Default.label_key());
-        assert!(sends_nothing(&click(views::settings_view(&state), larger)));
+        assert!(is_already_chosen(&click(
+            views::settings_view(&state),
+            larger
+        )));
         assert!(matches!(
             click(views::settings_view(&state), normal).as_slice(),
             [Message::SetTextScale(TextScale::Default)]
@@ -202,12 +198,9 @@ fn the_search_mode_shows_the_current_mode() {
         let auto = tr(locale, MessageKey::SearchModeAuto);
         let exact = tr(locale, MessageKey::SearchModeExact);
         let meaning = tr(locale, MessageKey::SearchModeConceptual);
-        // With a model, all three options are available, so this one is
-        // on the radio_group path (Task 151 §2.2): "exact" is already
-        // chosen, so pressing it sends nothing, not `AlreadyChosen`.
         let with_model = search_state(locale, SearchMode::Exact, SearchCapability::Hybrid);
         assert!(
-            sends_nothing(&click(views::search_view(&with_model), exact)),
+            is_already_chosen(&click(views::search_view(&with_model), exact)),
             "{locale:?}"
         );
         assert!(matches!(
@@ -218,9 +211,6 @@ fn the_search_mode_shows_the_current_mode() {
             click(views::search_view(&with_model), meaning).as_slice(),
             [Message::SetSearchMode(SearchMode::Conceptual)]
         ));
-        // Without a model, Conceptual is unavailable alone, so this one
-        // stays on the original plain-button path (Task 151 §2.2's own
-        // stop condition) -- `AlreadyChosen` really is sent here.
         let without = search_state(locale, SearchMode::Auto, SearchCapability::KeywordOnly);
         assert!(is_already_chosen(&click(
             views::search_view(&without),
@@ -273,7 +263,7 @@ fn the_folder_card_shows_both_choices_with_the_current_one_chosen() {
                 (only, subfolders)
             };
             assert!(
-                sends_nothing(&click(views::sources_view(&state), current)),
+                is_already_chosen(&click(views::sources_view(&state), current)),
                 "{locale:?} covers={covers}: the current choice is chosen"
             );
             let sent = click(views::sources_view(&state), other);
@@ -305,7 +295,7 @@ fn the_search_row_shows_both_scopes_with_the_current_one_chosen() {
             SearchLocation::remembered(SourceId::from_string("s1".to_string()), "Docs")
                 .with_scope(SearchFolderScope::FolderOnly),
         );
-        assert!(sends_nothing(&click(views::search_view(&state), only)));
+        assert!(is_already_chosen(&click(views::search_view(&state), only)));
         assert!(matches!(
             click(views::search_view(&state), subfolders).as_slice(),
             [Message::SearchScopeChanged(
@@ -316,7 +306,7 @@ fn the_search_row_shows_both_scopes_with_the_current_one_chosen() {
         // A folder set to "this folder only": one option, chosen, no other.
         state.sources = vec![card(false)];
         state.update(&Message::SourceCardsRefreshed(vec![card(false)]));
-        assert!(sends_nothing(&click(views::search_view(&state), only)));
+        assert!(is_already_chosen(&click(views::search_view(&state), only)));
         assert!(
             simulator(views::search_view(&state))
                 .find(subfolders)

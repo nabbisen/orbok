@@ -231,9 +231,9 @@ pub fn key_to_message(
 /// `snora::keyboard::traverse`, not iced's own `focus_next`/
 /// `focus_previous`. iced's own operation only ever reaches
 /// `text_input`/`text_editor`; snora's own controls (`snora::control`,
-/// `toggler`, `radio_group` -- Task 151 §2.1/§2.2's conversions)
-/// register as focus targets through snora's own focus system, which
-/// `traverse`'s operation walks and iced's does not. `traverse` also
+/// `toggler` -- Task 151 §2.1/§2.2's conversions) register as focus
+/// targets through snora's own focus system, which `traverse`'s
+/// operation walks and iced's does not. `traverse` also
 /// carries focus on from the control last clicked (RFC-121) rather
 /// than always restarting from the top, a behaviour iced's own two
 /// operations do not have.

@@ -191,58 +191,35 @@ fn icon_secondary_is_at_least_44_square() {
     );
 }
 
-/// `components::choice` (a Settings text-size option).
+/// `components::choice` (a Settings text-size option) -- same
+/// four-corner check as `icon_primary`.
 ///
-/// Task 151 §2.2 moved this choice to `snora::radio_group`. Reported
-/// gap (letter-worthy, per the task's own "don't patch around it"):
-/// `radio_group` wraps its whole group in **one** `skin.control`, whose
-/// own 44 px minimum governs the *group's* outer bounds, not each
-/// option's own row -- confirmed at the source
-/// (`snora_widgets::form::RadioGroup`'s `From` impl): every option is a
-/// bare `mouse_area(content)` with no minimum of its own, and
-/// `skin.control` wraps the whole `column`/wrapped `row` of them once.
-/// With exactly one option (the folder-scope choice, Task 118) the
-/// group's own minimum *is* that option's row, so it still reaches 44;
-/// with two or more sharing the group -- every other converted choice
-/// -- each option's own row is only its label's height plus a fixed
-/// 6 px top/bottom padding (`Padding::from([6.0, 0.0])`, hardcoded in
-/// `form.rs`, not derived from `tokens.targets.min`). That is below
-/// orbok's own 44 px house floor (Task 140 §3), though still above
-/// WCAG 2.5.8's own AA floor (24 px) -- this test measures and records
-/// that real number rather than asserting a 44 this control no longer
-/// reaches, so a regression in either direction is caught.
+/// Task 151 §2.1/§2.2 first tried `snora::radio_group` here, which
+/// Review 328 §3.1 rejected: it sizes a multi-option group's own
+/// outer bounds, not each option's (confirmed at the source), so an
+/// option with company fell under this house floor. `choice` is built
+/// from `snora::control` per option now (one real Tab stop each),
+/// which restores the 44 px floor the same way `icon_primary`'s own
+/// explicit padding already gives it.
 #[test]
 fn a_choice_option_is_at_least_44_square() {
     let _guard = iced_test_guard();
     let mut state = AppState::default();
     state.update(&Message::SetTextScale(TextScale::Default));
-    let mut ui = Simulator::with_size(
-        iced::Settings::default(),
-        WINDOW,
+    let messages = messages_from_44_square_corners(
         crate::views::settings_view(&state),
+        tr(Locale::En, MessageKey::TextScaleDefault),
     );
-    let bounds = tightest_container_bounds(&mut ui, tr(Locale::En, MessageKey::TextScaleLarge));
-    assert!(
-        bounds.width >= MIN - 0.5,
-        "components::choice (the \"Large\" text-size option): width {} is \
-         smaller than the house 44 minimum",
-        bounds.width
-    );
-    const WCAG_AA_MIN: f32 = 24.0;
-    assert!(
-        bounds.height >= WCAG_AA_MIN - 0.5,
-        "components::choice (the \"Large\" text-size option): height {} is \
-         smaller than WCAG 2.5.8's own 24 px AA floor",
-        bounds.height
+    assert_eq!(
+        messages.len(),
+        4,
+        "components::choice (the \"Default\" text-size option): not every corner \
+         of a 44x44 square around the label landed on the option, got {messages:?}"
     );
     assert!(
-        bounds.height < MIN - 0.5,
-        "components::choice (the \"Large\" text-size option) now reaches the \
-         house 44 px floor (height {}) -- `snora::radio_group` must have \
-         started sizing each option to `tokens.targets.min`; if so, this \
-         test's own doc comment (and the matching letter-draft finding) is \
-         stale and should be removed, not just this assertion loosened",
-        bounds.height
+        messages.iter().all(|m| matches!(m, Message::AlreadyChosen)),
+        "the \"Default\" text-size option (already chosen) sent something other \
+         than AlreadyChosen: {messages:?}"
     );
 }
 

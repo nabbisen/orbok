@@ -134,77 +134,39 @@ pub struct ChoiceOption {
     pub on_press: Message,
 }
 
-/// A `radio_group` option's own value: the index back into the original
-/// `Vec<ChoiceOption>`, so `on_select` can look up that option's own
-/// `on_press` message, and the label it renders as (`radio_group` draws
-/// `T::to_string()` directly -- see [`RadioLabel`]'s own `Display`).
-/// Compared and selected by index alone: every real `choice` call site
-/// gives each option a distinct label, but index equality is what the
-/// group's own "which one is this" logic should mean, not a coincidence
-/// of two options reading the same.
-#[derive(Clone, PartialEq)]
-struct RadioLabel {
-    index: usize,
-    label: std::rc::Rc<str>,
-}
-
-impl std::fmt::Display for RadioLabel {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.label)
-    }
-}
-
 /// The one way to show a choice of several (see the block above).
 ///
-/// Task 151 §2.1/§2.2: `snora::radio_group` has no way to disable a
-/// single option while the rest of its own group stays live -- its own
-/// `disabled(bool)` is group-wide only (checked at the source,
-/// `snora_widgets::form::RadioGroup`: one `disabled: bool` field, no
-/// per-option state at all). orbok's one choice that needs exactly
-/// that (Settings/Search's search-mode row: Conceptual alone disabled
-/// without a model, Auto and Exact staying live) cannot move to
-/// `radio_group` without losing that -- so it doesn't move. Per the
-/// task's own §2.2 ("if `radio_group` can't do one of these, stop and
-/// report... don't patch around it"), this function keeps the exact
-/// original plain-button implementation for that one case (still not
-/// a Tab stop) and uses `radio_group` for every other call, detected
-/// here, not chosen per call site, so no caller needs to know which
-/// path its own options take.
+/// Task 151 §2.1/§2.2 first tried `snora::radio_group` here; Review 328
+/// §3.1 rejected it, for two confirmed-at-the-source reasons that both
+/// apply to real orbok choices, not a hypothetical: `radio_group` wraps
+/// its whole group in one `skin.control`, so its 44 px minimum governs
+/// the group's own outer bounds, not each option's (each option is a
+/// bare `mouse_area` with none of its own); and `disabled()` is
+/// group-wide only, so a single option (Settings/Search's search-mode
+/// row: Conceptual alone, without a model) cannot be disabled while the
+/// rest of its own group stays live. Both are reported to snora
+/// (`.git-exclude/upstream/snora/send/draft/orbok-snora-request-0.67.0-radio-group-options-2026-11-30.md`).
+///
+/// Built instead the way `icon_primary` already is: one `snora::control`
+/// per option, each its own Tab stop, Enter/Space chooses it, and
+/// `snora::control`'s own built-in minimum (`tokens.targets.min`) plus
+/// this function's own padding keeps every option at least 44 × 44 --
+/// one implementation, not a render-time switch between two, search mode
+/// included. Arrow-key movement between options, `radio_group`'s one
+/// advantage, is given up: Tab, Shift+Tab, Enter and Space reaching and
+/// choosing every option is what "reachable by keyboard" requires, and
+/// this is the only shape that gets there given `radio_group`'s two
+/// gaps above.
 pub fn choice<'a>(
     tokens: &Tokens,
     size: iced::Pixels,
     options: Vec<ChoiceOption>,
 ) -> Element<'a, Message> {
-    if options.iter().all(|option| option.available) {
-        let labels: Vec<RadioLabel> = options
-            .iter()
-            .enumerate()
-            .map(|(index, option)| RadioLabel {
-                index,
-                label: option.label.as_str().into(),
-            })
-            .collect();
-        let selected = options
-            .iter()
-            .position(|option| option.chosen)
-            .map(|index| labels[index].clone());
-        let messages: Vec<Message> = options.into_iter().map(|option| option.on_press).collect();
-        return snora::design::radio_group(
-            tokens,
-            labels,
-            selected.as_ref(),
-            move |picked: RadioLabel| messages[picked.index].clone(),
-            snora::LayoutDirection::Ltr,
-        )
-        .horizontal(true)
-        .into();
-    }
-
     let mut row = hrow![].spacing(tokens.spacing.xs);
     for option in options {
         let t = tokens.clone();
         let chosen = option.chosen;
-        // no-wrap: the inside of one option's button, not a row of controls
+        // no-wrap: the inside of one option's control, not a row of controls
         let mut content = hrow![].spacing(tokens.spacing.xs);
         if chosen {
             content = content.push(icon_text(char::from(lucide::Check), size.0));
@@ -213,8 +175,15 @@ pub fn choice<'a>(
         // Task 140 §3: vertical padding grown from `xs` to `lg` so a
         // choice option reaches the house 44 px minimum at Default --
         // the same reasoning as `control_padding`'s own comment.
-        let mut b = button(content)
-            .padding(Padding::from([tokens.spacing.lg, tokens.spacing.md]))
+        // Horizontal padding grown from `md` to `lg` (Review 328 §3.2's
+        // own matrix finding): a single-character Japanese label
+        // ("大", Large) measured 40 px wide at `md`, under the floor --
+        // `lg` on both axes, matching `control_padding` itself, covers
+        // it with margin (confirmed by the same matrix, now green) and
+        // costs English's longer labels nothing real (already well
+        // over 44 at `md`).
+        let mut b = snora::control(content)
+            .padding(Padding::from([tokens.spacing.lg, tokens.spacing.lg]))
             .style(move |_theme, status| {
                 if chosen {
                     btn_style::primary(&t, status)
