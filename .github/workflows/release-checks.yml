@@ -198,8 +198,11 @@ jobs:
           RFC013_MODEL_DIR: ${{ steps.model_download.outputs.dir }}
         run: |
           set -euo pipefail
+          # cargo test takes at most one positional TESTNAME filter --
+          # one invocation per test, not a list in a single command.
           cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
-            two_identical_searches_return_identical_orders \
+            two_identical_searches_return_identical_orders -- --ignored --nocapture
+          cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
             deleting_the_vector_index_and_draining_the_scheduler_makes_search_find_it_again \
             -- --ignored --nocapture
           cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
