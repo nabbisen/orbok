@@ -162,9 +162,10 @@
     <release version="0.32.0" date="2026-12-01">
       <description>
         <ul>
-          <li>Every control can now be reached and used by keyboard alone: icon-only actions, a search result's own card, every choice, the folder card's cleanup actions and every screen of the setup wizard are each one real Tab stop.</li>
-          <li>0.31.0 said two kinds of label stayed below 7:1; with snora 0.67 every label reaches it.</li>
-          <li>Security: url is updated to 2.5.9 (RUSTSEC-2026-0592).</li>
+          <li>Every control can now be reached and used with the keyboard alone: Tab and Shift+Tab move between them, and Enter or Space presses them.</li>
+          <li>Toasts and notices show their kind with a small mark, not by colour alone.</li>
+          <li>Every label reaches 7:1 contrast in Light and Dark, including the names of tabs not open and buttons while hovered or pressed.</li>
+          <li>Security: a dependency (url) is updated for an advisory.</li>
         </ul>
       </description>
     </release>

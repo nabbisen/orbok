@@ -31,12 +31,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Advanced view") are backed by a keyboard-reachable toggle control.
 - 0.31.0 said two kinds of label stayed below 7:1; with snora 0.67
   every label reaches it. Fixed upstream, not by anything added here.
+- Toasts and notices now show their kind with a small mark beside the
+  text (an error, a warning, information, success), so the kind is never
+  told by colour alone.
+- snora 0.57 → 0.67.
 
 ### Removed
 
 - The Arch Linux (AUR) recipes and the release workflow that would have
-  published them; orbok was never published on the AUR. Linux packaging
-  moves to Flathub (RFC-065).
+  published them; orbok was never published on the AUR. On Linux, install
+  with `cargo install orbok`, or from the release's source archive; the
+  install guide says how.
 
 ## [0.31.0] — 2026-11-18
 
