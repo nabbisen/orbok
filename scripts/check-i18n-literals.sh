@@ -201,6 +201,7 @@ declare -A EXCLUDED_FILES=(
   ["crates/app/src/search_model.rs"]="no display text: a model handle and its #[cfg(test)] module only, verified in full (Task 055)"
   ["crates/app/src/scheduler_host.rs"]="developer-facing tracing::warn! log string only, verified in full; the only user-visible signal this module produces is Message::HealthUpdated, an existing typed variant already routed through the UI's own i18n'd rendering, not a raw string from here"
   ["crates/app/src/settings.rs"]="io::Error Display string only, verified in full"
+  ["crates/app/src/task155_upgrade_pass.rs"]="test-only module (#[cfg(test)] in main.rs), not production code -- same exemption as runtime_isolation_tests.rs; panic!/assert! messages are developer-facing test diagnostics, no user-facing text"
   ["crates/app/src/wired_application_tests.rs"]="test-only module (#[cfg(test)] in main.rs), not production code -- same exemption as runtime_isolation_tests.rs"
 )
 
