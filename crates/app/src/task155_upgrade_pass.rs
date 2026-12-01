@@ -150,11 +150,14 @@ fn task155_upgrade_pass() {
         panic!("the candidate's own startup must open the previous release's profile: {error:?}")
     });
 
-    // Task 155 §1 step 3: "the cache migrated *or* opened" -- most
-    // releases carry no cache-schema change at all, and that is success
-    // too (equal, not advanced); a *regression* is the version going
-    // backward, which the candidate's own migration code cannot do
-    // short of a bug, so `>=` is what this pass actually proves.
+    // Task 155 §1 step 3 / Review 331 §3.1: "the cache migrated *or*
+    // opened" means exactly one thing -- the upgraded cache ends up at
+    // the *candidate's own* schema version, not merely "higher than
+    // before" (which passes even when a due migration silently didn't
+    // run, if the previous release's own version already happened to be
+    // close). A regression (the version going backward) is checked
+    // first and separately, since that failure mode has a different,
+    // more alarming cause than "didn't reach the candidate's version".
     let cache_version_after = user_version(&work.path().join(orbok_db::CACHE_FILE_NAME));
     assert!(
         cache_version_after >= cache_version_before,
@@ -162,17 +165,24 @@ fn task155_upgrade_pass() {
          after {cache_version_after}) -- opening the previous release's cache must migrate it \
          forward or leave it, never regress it"
     );
-    // A sanity bound, not a re-derivation of localcache's own current
-    // version (a private constant, not exposed to orbok -- see this
-    // file's own module comment for why "did not regress" is what this
-    // test asserts, not "equals N"): one real schema migration moves the
-    // version by a small, human-legible amount, not an arbitrary jump.
-    assert!(
-        cache_version_after - cache_version_before < 100,
-        "the cache's own PRAGMA user_version jumped from {cache_version_before} to \
-         {cache_version_after} -- implausible for one migration; investigate before trusting this pass"
+    // The candidate's own schema version, from a cache it creates fresh
+    // (no prior file -- the same first-run path `runtime_isolation_
+    // tests.rs` already exercises) in its own scratch directory, never
+    // hard-coded: `localcache`'s own `CURRENT_VERSION` is a private
+    // constant, not exposed to orbok.
+    let fresh = tempfile::tempdir().unwrap();
+    bootstrap::load_initial_state(&test_context(fresh.path()))
+        .unwrap_or_else(|error| panic!("the candidate's own fresh-profile startup: {error:?}"));
+    let candidate_cache_version = user_version(&fresh.path().join(orbok_db::CACHE_FILE_NAME));
+    assert_eq!(
+        cache_version_after, candidate_cache_version,
+        "the upgraded cache's own PRAGMA user_version ({cache_version_after}) does not match \
+         the candidate's own fresh-profile schema version ({candidate_cache_version}) -- \
+         \"migrated or opened\" means the upgrade must end up at the candidate's own version"
     );
-    eprintln!("cache user_version: {cache_version_before} -> {cache_version_after}");
+    eprintln!(
+        "cache user_version: {cache_version_before} -> {cache_version_after} (candidate's own: {candidate_cache_version})"
+    );
 
     let catalog = orbok_db::Catalog::open(work.path().join(orbok_db::CATALOG_FILE_NAME)).unwrap();
     let (files_after, chunks_after, sources_after) = (

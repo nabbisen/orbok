@@ -361,12 +361,13 @@ candidate's own startup code migrates files in place) through
 `bootstrap::load_initial_state` — the exact function `main.rs` calls
 before ever creating a window — and asserts:
 
-1. the cache's own `PRAGMA user_version` never goes backward (a
-   migration ran, or none was needed -- most releases carry no
-   cache-schema change at all, and that is success too), and if it did
-   advance, by a plausible amount (not a re-derived "equals N":
-   `localcache`'s own current version is a private constant, not
-   exposed to orbok);
+1. the cache's own `PRAGMA user_version` never goes backward, and
+   equals the version a *fresh* cache the candidate creates in its own
+   scratch directory ends up at (Review 331 §3.1: "migrated or opened"
+   means exactly that the upgrade reaches the candidate's own schema
+   version, not merely "higher than before" -- which would pass even if
+   a due migration silently didn't run, not a re-derived "equals N"
+   from `localcache`'s own private `CURRENT_VERSION`);
 2. the catalog's own `files`/`chunks`/`sources` row counts are
    unchanged;
 3. a fixed keyword query (`orbok_bench_lib::queries::LABELED_QUERIES[1]`,

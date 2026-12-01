@@ -232,4 +232,12 @@ jobs:
             echo "| The real model download | ${{ steps.model_download.outcome || 'skipped' }} |"
             echo "| The model-backed tests | ${{ steps.model_backed_tests.outcome || 'skipped' }} |"
             echo "| The upgrade pass | ${{ steps.upgrade_pass.outcome || 'skipped' }} |"
+            echo
+            echo "### Disk (Review 331 §3.2)"
+            echo
+            echo '```'
+            df -h /
+            echo
+            du -sh target /tmp/prev-release-profile /tmp/model-profile 2>/dev/null || true
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
