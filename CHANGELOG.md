@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-01
+
+### Security
+
+- `url` is updated to 2.5.9 (RUSTSEC-2026-0592), a stack overflow in
+  `Url::origin()` on nested `blob:` URLs.
+
 ### Changed
 
 - **Every control can now be reached and used by keyboard alone.**
@@ -22,12 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button anywhere else.
   The on/off switches ("Reduce motion", "Remember recent searches",
   "Advanced view") are backed by a keyboard-reachable toggle control.
-- **The two contrast limitations 0.31.0 stated below are closed**,
-  fixed upstream rather than by anything added here: every label the
-  interface library draws now holds its own palette's level (7:1 in
-  Light/Dark, 4.5:1 where that is the standard) in every state,
-  hovered and pressed buttons and an inactive tab's own label
-  included.
+- 0.31.0 said two kinds of label stayed below 7:1; with snora 0.67
+  every label reaches it. Fixed upstream, not by anything added here.
 
 ### Removed
 
