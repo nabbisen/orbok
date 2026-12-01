@@ -68,3 +68,7 @@ tokio                       = { workspace = true, features = ["test-util"] }
 # Task 150 §4.1: an independent SHA-256 check of a real model download,
 # separate from `model_delivery`'s own internal integrity check.
 sha2                        = { workspace = true }
+# Task 155 §2: the upgrade pass's fixed comparison query is
+# orbok-bench's own first labeled query (`queries::LABELED_QUERIES`),
+# not a second one invented for this test alone.
+orbok-bench                 = { workspace = true }

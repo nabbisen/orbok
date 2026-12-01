@@ -313,8 +313,8 @@ cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
 
 It calls `crate::download::run` — the function `router.rs` spawns when
 the wizard starts a download, not a copy of it — against a scratch
-profile (a `tempfile::tempdir()`, removed automatically when the test
-ends). From there it:
+profile (by default a `tempfile::tempdir()`, removed automatically when
+the test ends; see below for overriding this). From there it:
 
 1. downloads the pinned `multilingual-e5-small` generation for real,
    from the live Hugging Face endpoint;
@@ -331,6 +331,97 @@ ends). From there it:
 Needs a real network connection and downloads the full ~490 MB model
 every run; that is the download this pass exists to prove, so there is
 no fixture shortcut here the way `RFC013_MODEL_DIR`'s tests take.
+
+**`ORBOK_RELEASE_CHECKS_PROFILE_DIR`** (Task 155 §1): set it to make the
+test write into that directory instead of a `tempfile::tempdir()`, and
+leave it there instead of cleaning up — what
+`.github/workflows/release-checks.yml`'s own first step does, so its
+later "the model-backed tests" step can point `RFC013_MODEL_DIR` at the
+same generation without downloading it twice. The test always prints
+`ORBOK_MODEL_DOWNLOAD_DEST_DIR=<path>` (with `--nocapture`, on both the
+default and the overridden path) naming exactly where the generation
+landed.
+
+## The upgrade pass, committed
+
+Task 155 §2: `task155_upgrade_pass` (`crates/app/src/
+task155_upgrade_pass.rs`), `#[ignore]`'d. Task 150 §4.2 did this by hand
+each release (a worktree build, a temporary test, both removed before
+that task's own commit); this is the same check, kept, driven by two
+environment variables so CI and a person run exactly the same thing:
+
+```sh
+ORBOK_UPGRADE_OLD_PROFILE_DIR=/path/to/old-profile \
+ORBOK_UPGRADE_OLD_RESULTS_FILE=/path/to/old-results.json \
+  cargo test -p orbok --bin orbok task155_upgrade_pass:: -- --ignored --nocapture
+```
+
+It opens a **copy** of the given profile (never the original: the
+candidate's own startup code migrates files in place) through
+`bootstrap::load_initial_state` — the exact function `main.rs` calls
+before ever creating a window — and asserts:
+
+1. the cache's own `PRAGMA user_version` is higher afterward than
+   before (the migration ran), by a plausible amount (not a re-derived
+   "equals N": `localcache`'s own current version is a private
+   constant, not exposed to orbok);
+2. the catalog's own `files`/`chunks`/`sources` row counts are
+   unchanged;
+3. a fixed keyword query (`orbok_bench_lib::queries::LABELED_QUERIES[1]`,
+   `"ERR-4042"`) returns the same files, in the same order, as the
+   `ORBOK_UPGRADE_OLD_RESULTS_FILE` fixture records;
+4. a `settings.json` with `"text_scale": "larger"` loads as
+   `TextScale::Larger` through the real settings-loading path (not
+   `TextScale::parse` called on its own — that already has its own unit
+   coverage; this proves a real file, read through the real loader,
+   reaches it).
+
+**To produce the two inputs by hand** (what
+`.github/workflows/release-checks.yml` does automatically, on dispatch):
+
+```sh
+git worktree add /tmp/orbok-prev-release <previous-release-tag>
+cd /tmp/orbok-prev-release
+# A small integration test, written into this worktree only -- never
+# committed, never touching the tracked repository (`git worktree
+# remove` below discards it with everything else).
+cat > crates/bench/tests/release_checks_fixture.rs <<'RUST'
+#[test]
+fn generate_fixture() {
+    let profile_dir = std::path::PathBuf::from(
+        std::env::var("RELEASE_CHECKS_PROFILE_DIR").unwrap());
+    std::fs::create_dir_all(&profile_dir).unwrap();
+    orbok_bench_lib::run_bench_with_options(50, &profile_dir, Default::default()).unwrap();
+    let catalog = orbok_db::Catalog::open(profile_dir.join("bench-catalog.sqlite3")).unwrap();
+    let query = orbok_bench_lib::queries::LABELED_QUERIES[1].query;
+    let results = orbok_search::HybridSearchService::keyword_only(&catalog)
+        .search(query, orbok_search::SearchMode::Auto, 20).unwrap();
+    let paths: Vec<String> = results.into_iter().map(|r| r.canonical_path).collect();
+    std::fs::write(
+        std::env::var("RELEASE_CHECKS_RESULTS_FILE").unwrap(),
+        serde_json::to_string_pretty(&paths).unwrap(),
+    ).unwrap();
+    std::fs::write(profile_dir.join("settings.json"), r#"{"text_scale": "larger"}"#).unwrap();
+}
+RUST
+RELEASE_CHECKS_PROFILE_DIR=/tmp/orbok-prev-release-profile \
+RELEASE_CHECKS_RESULTS_FILE=/tmp/orbok-prev-release-profile/results.json \
+  cargo test --release -p orbok-bench --test release_checks_fixture -- --nocapture
+mv /tmp/orbok-prev-release-profile/bench-catalog.sqlite3 \
+   /tmp/orbok-prev-release-profile/orbok-catalog.sqlite3
+cd -
+git worktree remove --force /tmp/orbok-prev-release
+```
+
+Then run the test above with `ORBOK_UPGRADE_OLD_PROFILE_DIR=/tmp/orbok-prev-release-profile`
+and `ORBOK_UPGRADE_OLD_RESULTS_FILE=/tmp/orbok-prev-release-profile/results.json`.
+
+**If the previous release's own `orbok-bench` can't build this way** (a
+dependency it needs was removed, its own `Cargo.toml` predates one of
+`orbok_db`/`orbok_search`/`serde_json` being a dependency at all): that
+is a stop condition for this pass specifically, not a reason to patch
+around it — report which release and why, the same way Task 150 §4.1
+reported a live run not completing rather than silently skipping it.
 
 ## When the expensive checks run
 
@@ -350,6 +441,15 @@ own three passes):
 
 Each of the first two still runs at least once per release, on the
 release commit, whether or not its own trigger fired since the last one.
+
+**Since Task 155, all three run together on CI** (`.github/workflows/
+release-checks.yml`, `workflow_dispatch` only — dispatched by hand
+before tagging a release, never automatically; see
+`release_readiness.md`), instead of locally through
+`.git-exclude/tools/cool-run.sh`. Run them locally only when CI can't
+(no network egress from a sandboxed environment, debugging a failure
+CI itself cannot explain) — through `cool-run.sh`, per the Local
+Machine Resource Rules, not bare.
 
 ## CI gates
 

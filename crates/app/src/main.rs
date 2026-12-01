@@ -43,6 +43,8 @@ mod source_removal;
 mod startup_failure;
 #[cfg(test)]
 mod task129_window_identity;
+#[cfg(test)]
+mod task155_upgrade_pass;
 mod trust_actions;
 #[cfg(test)]
 mod wired_application_tests;

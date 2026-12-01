@@ -327,6 +327,15 @@ id, name, version, and dimension.
       red (the mechanism only ever shrinks going forward — see the allowlist
       file's own header — so this is the one point where a human, not the
       gate, decides an entry has served its purpose)
+- [ ] **Before tagging:** dispatch `.github/workflows/release-checks.yml`
+      (`workflow_dispatch`, with the release commit as the candidate — the
+      default input if dispatched from that commit directly) and record the
+      run: the real model download, the model-backed tests, and the upgrade
+      pass against the previous release's own tag (Task 155). These are the
+      project's own three "once per release" passes (`docs/src/maintainers/
+      testing.md`'s own "When the expensive checks run"); dispatching this
+      workflow is how they run, not a local pass through `.git-exclude/
+      tools/cool-run.sh` — local only when CI genuinely cannot (`testing.md`)
 - [ ] **After tagging and the GitHub release:** Store — run the "Publish to
       the Microsoft Store" guide below
 

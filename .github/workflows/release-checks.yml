@@ -1,0 +1,231 @@
+# Release checks (Task 155, Review 330 §2): the three once-per-release
+# passes that heat the local machine on manual dispatch instead --
+# `.git-exclude/rules/project-instructions-rust.md`'s Local Machine
+# Resource Rules. Dispatched by hand before tagging a release
+# (`docs/src/maintainers/release_readiness.md`); never by `release`,
+# `push` or `schedule` -- a release event runs workflows from the
+# *tagged* commit (confirmed by reading what that tag's own
+# `.github/workflows/` holds before relying on it), so this file must
+# never start itself as a side effect of publishing one.
+name: Release checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_commit:
+        description: >-
+          The commit to check. Defaults to the ref this workflow was
+          dispatched against (normally the release commit on `main`).
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RUST_BACKTRACE: 1
+
+jobs:
+  release-checks:
+    name: Release checks
+    runs-on: ubuntu-latest
+    # The real model download alone is a ~490 MB fetch over a real
+    # network connection, plus a release build and two more passes
+    # after it -- generous on purpose rather than guessed low and
+    # revisited after a timeout cancels a run 90% through.
+    timeout-minutes: 90
+    steps:
+      - name: resolve the candidate commit
+        id: candidate
+        run: |
+          candidate="${{ inputs.candidate_commit }}"
+          if [ -z "$candidate" ]; then
+            candidate="${{ github.sha }}"
+          fi
+          echo "sha=$candidate" >> "$GITHUB_OUTPUT"
+
+      # fetch-depth: 0 -- `git describe --tags` below needs the full tag
+      # history, the same reason `check-migration-integrity.sh` already
+      # gives `ci.yml`'s own Fast gate checkout.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.candidate.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: find the previous release tag
+        id: prev
+        run: |
+          set -euo pipefail
+          candidate="${{ steps.candidate.outputs.sha }}"
+          # The nearest tag strictly before the candidate -- `^` (the
+          # candidate's own parent) so a candidate that is *itself* the
+          # tagged release commit still finds the one before it, not
+          # its own tag (Task 155 §1: "the newest tag below the
+          # candidate", not "at or below it").
+          if ! prev_tag="$(git describe --tags --abbrev=0 "${candidate}^" 2>/dev/null)"; then
+            echo "::error::no release tag found reachable from ${candidate}^ -- is this the very first release?" >&2
+            exit 1
+          fi
+          echo "tag=$prev_tag" >> "$GITHUB_OUTPUT"
+          echo "Previous release: $prev_tag"
+
+      # ── The upgrade pass's own fixture: the previous release's own
+      # profile and search results, from that release's own code
+      # (Task 155 §1 step 3). A worktree, not a second checkout: shares
+      # this job's own object database, no second clone over the network.
+      - name: build orbok-bench at the previous release tag
+        run: |
+          set -euo pipefail
+          git worktree add /tmp/prev-release "${{ steps.prev.outputs.tag }}"
+          cd /tmp/prev-release
+          cargo build --release -p orbok-bench
+
+      - name: generate the previous release's own profile and search results
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/prev-release-profile
+          # An uncommitted integration test, written into the worktree
+          # only (never the tracked repo -- `git worktree remove` below
+          # discards it with everything else) -- the previous release's
+          # own `orbok_bench_lib`/`orbok_db`/`orbok_search`, not a copy
+          # of today's. Task 150 §4.2's own precedent (a temporary
+          # scratch test, never committed) done by a script instead of
+          # by hand, so it runs the same way every release.
+          cat > /tmp/prev-release/crates/bench/tests/release_checks_fixture.rs <<'RUST'
+          //! Written by .github/workflows/release-checks.yml into the
+          //! previous release's own worktree. Not part of any commit.
+          #[test]
+          fn generate_fixture() {
+              let profile_dir = std::path::PathBuf::from(
+                  std::env::var("RELEASE_CHECKS_PROFILE_DIR")
+                      .expect("RELEASE_CHECKS_PROFILE_DIR"),
+              );
+              std::fs::create_dir_all(&profile_dir).unwrap();
+              orbok_bench_lib::run_bench_with_options(50, &profile_dir, Default::default())
+                  .unwrap();
+
+              let catalog =
+                  orbok_db::Catalog::open(profile_dir.join("bench-catalog.sqlite3")).unwrap();
+              // Index 1 of the benchmark's own labeled queries
+              // ("ERR-4042"), not 0: probed directly against
+              // `corpus::generate`'s own synthetic templates (not
+              // `rfcs/`, the real tree these queries were first measured
+              // against) -- index 0 returns zero results there, which
+              // `task155_upgrade_pass.rs`'s own comparison could pass
+              // trivially without proving anything.
+              let query = orbok_bench_lib::queries::LABELED_QUERIES[1].query;
+              let results = orbok_search::HybridSearchService::keyword_only(&catalog)
+                  .search(query, orbok_search::SearchMode::Auto, 20)
+                  .unwrap();
+              let paths: Vec<String> =
+                  results.into_iter().map(|r| r.canonical_path).collect();
+              eprintln!("{query:?} -> {} results", paths.len());
+
+              let results_file = std::env::var("RELEASE_CHECKS_RESULTS_FILE")
+                  .expect("RELEASE_CHECKS_RESULTS_FILE");
+              std::fs::write(&results_file, serde_json::to_string_pretty(&paths).unwrap())
+                  .unwrap();
+
+              // Task 150 §4.2's own settings check: a saved `"larger"`
+              // must still load as `Larger` through the candidate's own
+              // real startup path (asserted in `task155_upgrade_pass.rs`,
+              // not here -- this only writes the file a previous release
+              // would have written).
+              std::fs::write(
+                  profile_dir.join("settings.json"),
+                  r#"{"text_scale": "larger"}"#,
+              )
+              .unwrap();
+          }
+          RUST
+          cd /tmp/prev-release
+          RELEASE_CHECKS_PROFILE_DIR=/tmp/prev-release-profile \
+          RELEASE_CHECKS_RESULTS_FILE=/tmp/prev-release-profile/results.json \
+            cargo test --release -p orbok-bench --test release_checks_fixture -- --nocapture
+          # The real app's own catalog file name; `bench-catalog.sqlite3`
+          # is orbok-bench's own, deliberately different (so a benchmark
+          # run never collides with a real profile) -- the one rename
+          # Task 150 §4.2's own account needed, kept here.
+          mv /tmp/prev-release-profile/bench-catalog.sqlite3 \
+             /tmp/prev-release-profile/orbok-catalog.sqlite3
+          git worktree remove --force /tmp/prev-release
+
+      # ── Step 1: the real model download (Task 150 §4.1) ──────────────
+      - name: the real model download
+        id: model_download
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/model-profile
+          ORBOK_RELEASE_CHECKS_PROFILE_DIR=/tmp/model-profile \
+            cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
+            the_real_model_download_installs_and_searches -- --ignored --nocapture \
+            | tee /tmp/model-download.log
+          dest_dir="$(sed -n 's/^ORBOK_MODEL_DOWNLOAD_DEST_DIR=//p' /tmp/model-download.log | tail -1)"
+          if [ -z "$dest_dir" ]; then
+            echo "::error::the download test did not print ORBOK_MODEL_DOWNLOAD_DEST_DIR" >&2
+            exit 1
+          fi
+          echo "dir=$dest_dir" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Model download"
+            echo
+            echo "Installed at: \`$dest_dir\`"
+            echo
+            echo "Checksums (already verified independently by the test itself"
+            echo "against \`orbok_models::DEFAULT_TRUSTED_MODEL\`; recorded here"
+            echo "for the record, not re-derived):"
+            echo '```'
+            (cd "$dest_dir" && find . -type f -exec sha256sum {} \;)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ── Step 2: the model-backed tests (Task 155 §1 step 2) ──────────
+      # `RFC013_MODEL_DIR` points at the generation step 1 installed --
+      # nothing is fetched twice, no cache needed (Review 330 §2). Every
+      # one of these three resolves the model through the candidate's
+      # own real resolution path (`resolve_embedding_worker_parts` /
+      # `verify_embedding_model`), which checks the files it is given
+      # before trusting them -- the "re-check the checksums before use"
+      # this step asks for happens inside that real path, not as a
+      # second, separate script re-deriving `orbok_models::
+      # DEFAULT_TRUSTED_MODEL`'s own pinned values a different way.
+      - name: the model-backed tests
+        id: model_backed_tests
+        env:
+          RFC013_MODEL_DIR: ${{ steps.model_download.outputs.dir }}
+        run: |
+          set -euo pipefail
+          cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
+            two_identical_searches_return_identical_orders \
+            deleting_the_vector_index_and_draining_the_scheduler_makes_search_find_it_again \
+            -- --ignored --nocapture
+          cargo test -p orbok --bin orbok --features orbok-embed/tract --release \
+            measure_scan_and_index_blocking_time_with_a_real_model -- --ignored --nocapture
+
+      # ── Step 3: the upgrade pass (Task 155 §1 step 3 / §2) ───────────
+      - name: the upgrade pass
+        id: upgrade_pass
+        env:
+          ORBOK_UPGRADE_OLD_PROFILE_DIR: /tmp/prev-release-profile
+          ORBOK_UPGRADE_OLD_RESULTS_FILE: /tmp/prev-release-profile/results.json
+        run: |
+          cargo test -p orbok --bin orbok task155_upgrade_pass:: -- --ignored --nocapture
+
+      - name: job summary
+        if: always()
+        run: |
+          {
+            echo "### Release checks"
+            echo
+            echo "Candidate: \`${{ steps.candidate.outputs.sha }}\`"
+            echo "Previous release: \`${{ steps.prev.outputs.tag }}\`"
+            echo "Model installed at: \`${{ steps.model_download.outputs.dir }}\`"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| The real model download | ${{ steps.model_download.outcome || 'skipped' }} |"
+            echo "| The model-backed tests | ${{ steps.model_backed_tests.outcome || 'skipped' }} |"
+            echo "| The upgrade pass | ${{ steps.upgrade_pass.outcome || 'skipped' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

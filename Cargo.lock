@@ -3350,6 +3350,7 @@ dependencies = [
  "iced",
  "localcache",
  "lopdf",
+ "orbok-bench",
  "orbok-cache",
  "orbok-core",
  "orbok-db",

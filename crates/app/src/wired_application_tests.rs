@@ -2978,8 +2978,30 @@ async fn deleting_the_vector_index_and_draining_the_scheduler_makes_search_find_
 async fn the_real_model_download_installs_and_searches() {
     use futures::StreamExt as _;
 
-    let temp = tempfile::tempdir().unwrap();
-    let context = test_context(temp.path());
+    // Task 155 §1 step 1: the release-checks workflow needs the
+    // downloaded generation to survive this test's own return, so step
+    // 2 (the model-backed tests) can point `RFC013_MODEL_DIR` at it --
+    // `tempfile::tempdir()`'s own default behaviour (deleted on drop,
+    // at the end of this function) cannot do that. A manual run (this
+    // test's own documented "run manually, once per release" use) is
+    // unaffected: without this variable, nothing here changes.
+    let scratch_override = std::env::var("ORBOK_RELEASE_CHECKS_PROFILE_DIR").ok();
+    let _temp_guard;
+    let profile_dir: std::path::PathBuf = match &scratch_override {
+        Some(dir) => {
+            let path = std::path::PathBuf::from(dir);
+            std::fs::create_dir_all(&path).unwrap();
+            _temp_guard = None;
+            path
+        }
+        None => {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().to_path_buf();
+            _temp_guard = Some(temp);
+            path
+        }
+    };
+    let context = test_context(&profile_dir);
 
     let model_store = bootstrap::model_store(&context).unwrap();
     let catalog = std::sync::Arc::new(bootstrap::open_catalog(&context).unwrap());
@@ -3003,6 +3025,11 @@ async fn the_real_model_download_installs_and_searches() {
                  got {messages:?}"
             )
         });
+    // Task 155 §1: a stable, greppable line (`--nocapture` always shows
+    // it; `scripts`/workflow steps parse it) naming exactly where the
+    // managed generation landed, since `dest_dir` is otherwise only
+    // this function's own local variable.
+    println!("ORBOK_MODEL_DOWNLOAD_DEST_DIR={}", dest_dir.display());
 
     // Independent integrity check: this test's own hash/size pass over the
     // files on disk, separate from model_delivery's own internal one.
@@ -3037,7 +3064,7 @@ async fn the_real_model_download_installs_and_searches() {
          succeed by reading the managed generation just installed"
     );
 
-    let source_dir = temp.path().join("source");
+    let source_dir = profile_dir.join("source");
     write_markdown(
         &source_dir.join("doc.md"),
         "# Doc\n\nA short note about quarterly budget planning and cost review.\n",
