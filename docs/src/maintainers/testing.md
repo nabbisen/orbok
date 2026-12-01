@@ -361,10 +361,12 @@ candidate's own startup code migrates files in place) through
 `bootstrap::load_initial_state` — the exact function `main.rs` calls
 before ever creating a window — and asserts:
 
-1. the cache's own `PRAGMA user_version` is higher afterward than
-   before (the migration ran), by a plausible amount (not a re-derived
-   "equals N": `localcache`'s own current version is a private
-   constant, not exposed to orbok);
+1. the cache's own `PRAGMA user_version` never goes backward (a
+   migration ran, or none was needed -- most releases carry no
+   cache-schema change at all, and that is success too), and if it did
+   advance, by a plausible amount (not a re-derived "equals N":
+   `localcache`'s own current version is a private constant, not
+   exposed to orbok);
 2. the catalog's own `files`/`chunks`/`sources` row counts are
    unchanged;
 3. a fixed keyword query (`orbok_bench_lib::queries::LABELED_QUERIES[1]`,
@@ -385,6 +387,7 @@ cd /tmp/orbok-prev-release
 # A small integration test, written into this worktree only -- never
 # committed, never touching the tracked repository (`git worktree
 # remove` below discards it with everything else).
+mkdir -p crates/bench/tests
 cat > crates/bench/tests/release_checks_fixture.rs <<'RUST'
 #[test]
 fn generate_fixture() {

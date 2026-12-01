@@ -150,16 +150,22 @@ fn task155_upgrade_pass() {
         panic!("the candidate's own startup must open the previous release's profile: {error:?}")
     });
 
+    // Task 155 §1 step 3: "the cache migrated *or* opened" -- most
+    // releases carry no cache-schema change at all, and that is success
+    // too (equal, not advanced); a *regression* is the version going
+    // backward, which the candidate's own migration code cannot do
+    // short of a bug, so `>=` is what this pass actually proves.
     let cache_version_after = user_version(&work.path().join(orbok_db::CACHE_FILE_NAME));
     assert!(
-        cache_version_after > cache_version_before,
-        "the cache's own PRAGMA user_version did not advance (before {cache_version_before}, \
-         after {cache_version_after}) -- the migration this pass exists to prove did not run"
+        cache_version_after >= cache_version_before,
+        "the cache's own PRAGMA user_version went backward (before {cache_version_before}, \
+         after {cache_version_after}) -- opening the previous release's cache must migrate it \
+         forward or leave it, never regress it"
     );
     // A sanity bound, not a re-derivation of localcache's own current
     // version (a private constant, not exposed to orbok -- see this
-    // file's own module comment for why "increased" is what this test
-    // asserts, not "equals N"): one real schema migration moves the
+    // file's own module comment for why "did not regress" is what this
+    // test asserts, not "equals N"): one real schema migration moves the
     // version by a small, human-legible amount, not an arbitrary jump.
     assert!(
         cache_version_after - cache_version_before < 100,

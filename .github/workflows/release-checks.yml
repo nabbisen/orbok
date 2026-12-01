@@ -93,6 +93,7 @@ jobs:
           # of today's. Task 150 §4.2's own precedent (a temporary
           # scratch test, never committed) done by a script instead of
           # by hand, so it runs the same way every release.
+          mkdir -p /tmp/prev-release/crates/bench/tests
           cat > /tmp/prev-release/crates/bench/tests/release_checks_fixture.rs <<'RUST'
           //! Written by .github/workflows/release-checks.yml into the
           //! previous release's own worktree. Not part of any commit.
