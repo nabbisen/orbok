@@ -2,7 +2,7 @@
 
 **Project:** orbok\
 **RFC:** 067\
-**Lifecycle stage:** accepted 2026-12-02; not started.\
+**Lifecycle stage:** implemented (`4dd59d7`) and accepted 2026-12-02; ships with the release after 0.32.0, then the closure record.\
 **Primary owner:** `deny.toml` (new), `.github/workflows/ci.yml`, `scripts/`, `docs/src/maintainers/`, `README.md`\
 **RFC:** [`../accepted/067-dependency-licences-and-sources.md`](../accepted/067-dependency-licences-and-sources.md)
 
