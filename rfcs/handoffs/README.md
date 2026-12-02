@@ -94,6 +94,7 @@ under RFC-000.
 | 062 | HANDOFF-062-migration-integrity-and-schema-guards | the 0007 repair, the downgrade guard, and a gate that must grandfather one comment-only edit |
 | 065 | HANDOFF-065-flatpak-on-flathub | the sandbox measured on a local, never-submitted build, inside the project; Flathub's own files stay the owner's |
 | 066 | HANDOFF-066-easy-to-read-easy-to-use | what landed (0.31.0, snora 0.67, keyboard reach), and the open work: a choice of one `snora::control` per option, the 44 px floor asserted again, every page reachable on a first run |
+| 067 | HANDOFF-067-dependency-licences-and-sources | `deny.toml` (licences and sources), the CI step, a self-test that a GPL/LGPL-only crate is rejected, and the docs |
 
 **Index corrected 2026-09-07.** Handoffs 054–057 existed on disk and were
 missing from the table above; 058 is new. The closing note below was also stale
