@@ -82,19 +82,10 @@ review before a release is cut.
 | i18n literal-copy gate | `fast` job: `i18n literal-copy gate`; `release` job: self-test + gate | None. |
 | Exhaustive i18n catalog tests | `fast` job: `exhaustive i18n catalog tests`; `release` job: `workspace library tests` | Manual Japanese QA (Settings section below) covers correctness/register; the gate only covers presence. |
 | Version and lockfile coherence | `release` job: `version and lockfile coherence`, plus `--version` after release build | Tag and release-note correctness remain owner responsibilities. |
-| Supply-chain vulnerability baseline | `security` job: `audit dependencies` | Advisory `cargo deny` policy is not blocking. |
+| Supply-chain vulnerability baseline | `security` job: `audit dependencies` | None. |
 | Audit ignore-list integrity | `security` job: self-test + gate | None. |
+| Dependency licence and source policy (RFC-067) | `security` job: self-test + `cargo deny check licenses sources` | None. |
 | Release archive checks | `release` job: `release archive checks` | Publishing the archive and checksum remains manual. |
-
-## Advisory / Not Yet Blocking
-
-These checks are useful and should be run when relevant, but are not currently
-documented as release-blocking for the active post-v0.24 readiness track:
-
-- `cargo deny` — useful for license, source, duplicate-version, and broader
-  dependency-policy review, but not release-blocking until the project records
-  acceptable license rationale, advisory-waiver ownership, duplicate-version
-  escalation rules, allowed source policy, and maintenance expectations.
 
 ## Known Gate Coverage Limitation — RFC-050 durability
 
@@ -130,8 +121,6 @@ Before v1.0.0, decide which advisory checks become blocking and update this
 document in the same change that makes them green or explicitly waives them.
 At minimum, the open decisions are:
 
-- Whether `cargo deny` should become blocking after a formal
-  license/source/dependency policy exists.
 - Which Cargo feature combinations must compile for every release when new
   package features are added.
 

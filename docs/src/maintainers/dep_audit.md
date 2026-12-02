@@ -113,7 +113,20 @@ declared 1.85 independent of this change. See
 Exactly one `rusqlite` and one `libsqlite3-sys` resolve (`cargo tree -d`),
 preserving RFC-002 §16's single-`libsqlite3-sys` rule.
 
-## 2026-07-11 cargo-deny deferral
+## 2026-12-02 RFC-067: the cargo-deny deferral ends
+
+The 2026-07-11 deferral below asked for a written licence and source policy
+before `cargo deny check` could become a gate. `rfcs/accepted/
+067-dependency-licences-and-sources.md` is that policy, accepted by the
+owner the same day: Apache-2.0 and the usual permissive licences, plus
+MPL-2.0; never GPL or LGPL; crates.io only. `deny.toml` holds it, CI's
+Security gate runs `cargo deny check licenses sources` on every push, and
+`scripts/check-deny-policy.test.sh` proves the gate actually rejects a
+crate it shouldn't allow. `cargo-audit` stays the one advisory check and
+waiver list — `cargo-deny`'s own advisory and duplicate-version checks are
+not enabled (RFC-067 §3.4, §3.5).
+
+## 2026-07-11 cargo-deny deferral (historical)
 
 `cargo-deny` remains advisory for the active post-v0.24/v1.0 readiness track.
 Do not promote `cargo deny check` to a release-blocking gate until the project

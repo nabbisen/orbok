@@ -254,6 +254,16 @@ jobs:
       - name: audit ignore-list gate
         run: bash scripts/check-audit-ignores.sh
 
+      # RFC-067: licence and source policy, pinned like cargo-audit above.
+      - name: install cargo-deny
+        run: cargo install cargo-deny --version 0.22.2 --locked --quiet
+
+      - name: dependency licence/source policy gate (self-test)
+        run: bash scripts/check-deny-policy.test.sh
+
+      - name: dependency licence/source policy gate
+        run: cargo deny check licenses sources
+
       - name: security unit tests
         run: cargo test -p orbok-workers security -- --test-threads=1
 

@@ -1,0 +1,50 @@
+# Dependency licence and source policy (RFC-067). CI runs
+# `cargo deny check licenses sources` in the Security gate
+# (.github/workflows/ci.yml), beside cargo-audit.
+#
+# Changing the allow-list below means amending RFC-067 with the
+# owner first -- this file does not widen on its own to make
+# something pass.
+
+[graph]
+# cargo-audit scans the whole Cargo.lock regardless of feature flags
+# (Task 036); this keeps the same scope, so a crate reached only
+# through a feature like orbok-embed/tract is checked too.
+all-features = true
+
+[licenses]
+# RFC-067 §3.2, exactly. MPL-2.0's copyleft applies to the files of
+# the MPL-licensed crate itself, which orbok uses unmodified.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[sources]
+# RFC-067 §3.3: crates.io only.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+# [bans] and [advisories] are not used (RFC-067 §3.4, §3.5): CI only
+# runs `cargo deny check licenses sources`, never `check bans` or
+# `check advisories`. cargo-audit stays the one advisory check and
+# waiver list (.cargo/audit.toml); duplicate dependency versions are
+# not checked here (the GUI stack legitimately carries several
+# versions of some crates, and a duplicate that matters, libsqlite3-sys,
+# has its own check -- RFC-002 §16).

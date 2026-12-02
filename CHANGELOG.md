@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency licences and sources are checked with `cargo-deny` on every
+  change (RFC-067): MPL-2.0 and permissive licences only, never GPL or
+  LGPL; crates.io only.
+
 ## [0.32.0] — 2026-12-01
 
 ### Security

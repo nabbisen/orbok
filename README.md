@@ -131,3 +131,9 @@ Full documentation is in `docs/` (mdbook):
 - [Features and tutorials](docs/src/users/features.md)
 - [Architecture overview](docs/src/maintainers/architecture.md)
 - [RFC index](rfcs/README.md)
+
+## License
+
+orbok is licensed under [Apache-2.0](LICENSE). Dependencies are checked
+against the RustSec advisory database with `cargo-audit`, and their
+licences and sources with `cargo-deny`, on every change.
