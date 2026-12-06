@@ -152,16 +152,76 @@ The summary, new copy (AppStream wants about 35 characters), is
    - A document-portal path for a folder inside an added one would defeat
      RFC-064's overlap check, which compares canonical paths. If real paths
      are not returned, report it before any workaround.
+   - **Measured, 2026-10-27** (Task 137, Review 317): a folder under
+     home comes back as a document-portal path, not the real one (the
+     FileChooser portal has no read-only option and always exports
+     through the document store). Task 139 resolves it on the app's own
+     side (`GetHostPaths`, needing Documents portal version ≥ 5).
+   - **Measured, 2026-12-06** (HANDOFF-065 §3.1, headless): the
+     Documents portal answers `(<uint32 5>,)` inside this sandbox
+     (`gdbus call --session … org.freedesktop.portal.Documents
+     version`), so Task 139's fix (which needs version ≥ 5) has what it
+     needs here. The actual pick (real system picker, a folder outside
+     home, restart stability) still needs a real window — waits on Owner
+     Task 007, with §3, §4 below.
 2. **A typed path** under the home folder works. Outside it, orbok says
    plainly that it cannot reach the path, and does not fail silently.
+   - **Measured, 2026-12-06** (HANDOFF-065 §3.1, headless): rather than
+     driving the add-folder field itself (no headless entry point calls
+     it without a window), this measured the sandbox-side premise that
+     code path relies on directly — raw file access under the installed
+     app's own `home:ro` permission (`flatpak run --command=cat`/`sh`):
+     a file under home **reads**; the same folder is **not writable**
+     (`Read-only file system`), confirming `home:ro` is genuinely
+     read-only, not read-write; a file outside home is **unreachable**
+     (`No such file or directory` — indistinguishable from "not there,"
+     which is exactly the condition orbok's own typed-path code turns
+     into its plain "can't reach it" message, already covered by unit
+     tests outside the sandbox). Stating the substitution plainly, as
+     Task 137's AT-SPI one was.
 3. **Opening a result and its folder** goes through the OpenURI portal
    (`xdg-open` inside the runtime).
+   - **Measured, 2026-12-06** (HANDOFF-065 §3.1, headless, partial): the
+     OpenURI portal answers `(<uint32 5>,)` inside this sandbox. Actually
+     opening a result through it needs a real window — waits on Owner
+     Task 007, with §1 and §4.
 4. **The support file:** the save dialog's path is writable.
+   - **Not yet measured:** needs a real window and the save dialog — waits
+     on Owner Task 007, with §1 and §3.
 5. **Japanese text renders.** Host fonts reach the sandbox; check with no
    CJK font in the runtime.
+   - **Not yet measured.** HANDOFF-065 §3.1's own fallback: the headless
+     snapshot harness (`iced_test`) was not built into this measurement
+     pass (a second, test-enabled build step the never-submitted test
+     manifest does not have), so this joins the real-window items below,
+     once Owner Task 007 is decided.
 6. **The portal probe (Task 132)** answers inside the sandbox.
+   - **Measured, 2026-12-06** (HANDOFF-065 §3.1, headless): the exact
+     D-Bus call `folder_picker_probe`/`linux_portal_file_chooser_is_
+     available` makes — `org.freedesktop.portal.FileChooser`'s `version`
+     property, read directly with `gdbus call --session … org.freedesktop.
+     DBus.Properties.Get org.freedesktop.portal.FileChooser version` —
+     answers inside this sandbox: `(<uint32 4>,)`.
 7. **The model download, and search by meaning end to end,** inside the
    sandbox.
+   - **Measured, 2026-12-06** (HANDOFF-065 §3.1, headless, partial):
+     `--check` runs headless and reports the sandboxed data location and
+     an opened, migrated catalog (§3.2 below). Network reachability to
+     the real download host was measured directly: a full, real fetch of
+     `multilingual-e5-small`'s own `tokenizer.json` (the pinned commit,
+     the exact URL `download::run` uses) through `--share=network`
+     succeeded end to end, including the live CDN redirect
+     (`huggingface.co` → `us.aws.cdn.hf.co`), `http_code=200`, 17,082,730
+     bytes delivered. **Not measured in this pass:** installing the
+     downloaded generation as the active model and a live search by
+     meaning against it — the shipped binary has no headless entry point
+     for that (only `--check`), and no test binary was built into this
+     measurement pass to drive `download::run`/`run_search` directly (the
+     heavier alternative HANDOFF-065 §3.1 names). Outside the sandbox,
+     this exact path is already exercised for real by the committed,
+     CI-run `the_real_model_download_installs_and_searches` — what is new
+     here is specifically the sandbox's network and filesystem behaviour,
+     which the two measurements above cover.
 
 ## 6. Consequences
 
