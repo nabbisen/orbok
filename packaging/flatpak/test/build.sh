@@ -94,10 +94,16 @@ curl -fsSL -o "$scratch/tool/flatpak-cargo-generator.py" \
 #    relative to here, not to the manifest's committed location. ────────
 cp "$repo_root/$MANIFEST" "$scratch/io.github.nabbisen.orbok.yml"
 
-# ── Build and install, --user, as an unprivileged local app. ───────────
+# ── Build and install, --user, as an unprivileged local app. Task 157 §2:
+#    --jobs caps the build's own parallelism at half the machine's cores,
+#    the second line of defence inside the sandbox -- the first is the
+#    systemd scope cool-run.sh runs this whole script under, which caps
+#    (and can pause) every process flatpak-builder's bubblewrap sandbox
+#    starts, however many jobs it asks for. ─────────────────────────────
+half_cores=$(awk -v c="$(nproc 2>/dev/null || echo 1)" 'BEGIN { n = c * 0.5; if (n < 1) n = 1; printf "%d", n + 0.5 }')
 (
     cd "$scratch"
-    flatpak-builder --force-clean --sandbox --user --install \
+    flatpak-builder --force-clean --sandbox --user --install --jobs="$half_cores" \
         --install-deps-from=flathub build-dir io.github.nabbisen.orbok.yml
 )
 
