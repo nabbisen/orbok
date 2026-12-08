@@ -53,9 +53,10 @@ fn the_window_settings_carry_an_icon() {
 }
 
 /// Task 140 §1.4: the narrowest window orbok allows is now defined --
-/// 450x360, the exact size `crates/ui/src/tests/task148_layout_matrix.rs`'s
-/// own matrix validates at every text size (including Largest, x2.0) in
-/// both languages, so this is true by construction, not asserted in two
+/// 550x360 (width raised from 450 by Task 158/Review 336 §2), the exact
+/// size `crates/ui/src/tests/task148_layout_matrix.rs`'s own matrix
+/// validates at every text size (including Largest, x2.0) in both
+/// languages, so this is true by construction, not asserted in two
 /// unrelated places that could drift apart.
 #[test]
 fn the_window_settings_carry_the_minimum_size() {
@@ -63,6 +64,6 @@ fn the_window_settings_carry_the_minimum_size() {
     let min = settings
         .min_size
         .expect("a minimum window size must be set");
-    assert_eq!(min.width, 450.0);
+    assert_eq!(min.width, 550.0);
     assert_eq!(min.height, 360.0);
 }

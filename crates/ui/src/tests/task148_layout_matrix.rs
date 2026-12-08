@@ -65,10 +65,15 @@ use iced_test::Simulator;
 use iced_test::selector::Candidate;
 use std::sync::{Arc, Mutex};
 
-/// The narrowest width this crate's tests use (`task106_narrow_window.rs`,
-/// `task127_text_size_reaches_chrome.rs`) -- tall enough that vertical
-/// scrolling, which every page here already allows, never hides a label.
-const NARROW: Size = Size::new(450.0, 1400.0);
+/// `crate::main::window_settings`'s own house minimum window width (Task
+/// 158/Review 336 §2: raised from 450, the width two other, narrower,
+/// already-closed tests still probe below the house floor on purpose --
+/// `task106_narrow_window.rs`, `task127_text_size_reaches_chrome.rs` --
+/// those are unaffected: this matrix's own job is holding the *real*
+/// minimum to its own stricter check, not the narrowest width any test
+/// in this crate happens to try). Tall enough that vertical scrolling,
+/// which every page here already allows, never hides a label.
+const NARROW: Size = Size::new(550.0, 1400.0);
 /// The GUI rule file's own manual-capture default
 /// (`.git-exclude/rules/project-instructions-gui-common.md`).
 const REFERENCE: Size = Size::new(1280.0, 720.0);
@@ -82,9 +87,36 @@ fn window_sizes() -> [Size; 2] {
 /// own bounds to be at least that large (Task 140's house 44 px hit-area
 /// rule) -- `None` for most elements, since only a control's hit area
 /// needs it.
+///
+/// `may_wrap` (Review 336 §2) exempts a [`Target::Text`] from the
+/// natural-width floor `assert_matrix` otherwise holds every *strict*
+/// label to. **Defaults to `true`** -- most named labels here are
+/// button/notice/result text sitting in a column that can always grow
+/// taller (every page here already scrolls), so wrapping onto a second
+/// line at a narrow window is the normal, working behaviour, not a
+/// defect (confirmed real: at `En, Largest, 450px`, a notice title
+/// alone would need a ~1065 px window to stay on one line -- no
+/// reasonable minimum avoids that). `.strict()` opts a label *out* of
+/// that leniency, for the one shape that actually breaks: a label
+/// living in a fixed-height row with no room to grow into when it
+/// doesn't fit -- the sidebar's names and the tab bar's names in
+/// English (not Japanese, which wraps there by design -- confirmed
+/// real: "モデル" at the same window). That fixed-height-row case is
+/// exactly what let "Models" get squeezed to 0 px instead of wrapping.
 struct Expect {
     target: Target,
     min: Option<(f32, f32)>,
+    may_wrap: bool,
+}
+
+impl Expect {
+    /// Opts this label out of the default leniency, holding it to
+    /// `assert_matrix`'s natural-width floor (Review 336 §2) -- for a
+    /// label with no room to grow taller if squeezed.
+    fn strict(mut self) -> Self {
+        self.may_wrap = false;
+        self
+    }
 }
 
 /// `iced_test`'s `Selector` is implemented separately for `&str`/`String`
@@ -123,6 +155,7 @@ fn label(text: impl Into<String>) -> Expect {
     Expect {
         target: Target::Text(text.into()),
         min: None,
+        may_wrap: true,
     }
 }
 
@@ -130,6 +163,7 @@ fn label_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Text(text.into()),
         min: Some((w, h)),
+        may_wrap: true,
     }
 }
 
@@ -137,6 +171,7 @@ fn switch(name: &'static str) -> Expect {
     Expect {
         target: Target::Switch(name),
         min: None,
+        may_wrap: true,
     }
 }
 
@@ -144,6 +179,7 @@ fn switch_min(name: &'static str, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Switch(name),
         min: Some((w, h)),
+        may_wrap: true,
     }
 }
 
@@ -151,6 +187,7 @@ fn control_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Control(text.into()),
         min: Some((w, h)),
+        may_wrap: true,
     }
 }
 
@@ -162,7 +199,19 @@ fn control_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
 fn tab_bar_labels(locale: Locale, view: ViewId) -> Vec<Expect> {
     ViewId::pages(view.group())
         .iter()
-        .map(|p| label(tr(locale, p.label_key())))
+        .map(|p| {
+            let e = label(tr(locale, p.label_key()));
+            // Review 336 §2: a tab sits in the bar's own fixed-height
+            // row, with no room to grow into if its label doesn't fit --
+            // unlike a button or a notice, it cannot wrap to a second
+            // line and grow the page's scroll range instead, so a
+            // squeeze here is total, not cosmetic (confirmed real:
+            // "Models" at 0 px). Strict in English. Japanese wraps onto
+            // a second line in exactly this spot by design (confirmed
+            // real: "モデル" at Largest/narrow, still legible) and stays
+            // lenient.
+            if locale == Locale::Ja { e } else { e.strict() }
+        })
         .collect()
 }
 
@@ -177,11 +226,40 @@ fn tab_bar_labels(locale: Locale, view: ViewId) -> Vec<Expect> {
 /// matrix never checked these; a planted missing name survived until
 /// now).
 fn sidebar_group_labels(locale: Locale) -> [Expect; 3] {
+    // Review 336 §2: strict in both languages -- the labelled rail's
+    // own item box is tall enough that neither language has ever
+    // needed to wrap one of these three short names (confirmed: this
+    // check passes both, unmodified).
     [
-        label(tr(locale, MessageKey::NavSearch)),
-        label(tr(locale, MessageKey::NavAi)),
-        label(tr(locale, MessageKey::NavSettings)),
+        label(tr(locale, MessageKey::NavSearch)).strict(),
+        label(tr(locale, MessageKey::NavAi)).strict(),
+        label(tr(locale, MessageKey::NavSettings)).strict(),
     ]
+}
+
+/// The natural (unconstrained, single-line) width of every
+/// [`Target::Text`] entry in `expect`, measured at [`REFERENCE`] -- the
+/// floor `assert_matrix`'s own check (Review 336 §2) holds the same
+/// label's width at a narrower window to. A label `ui.find` cannot
+/// locate at `REFERENCE` (there should be none; every named label here
+/// is meant to show at every window size) is simply left out of the
+/// map, which exempts it from the new check rather than panicking --
+/// the existing "is not on the page" check at the window under test
+/// still catches a genuinely missing label.
+fn natural_widths(
+    view: iced::Element<'_, Message>,
+    expect: &[Expect],
+) -> std::collections::HashMap<String, f32> {
+    let mut ui = Simulator::with_size(iced::Settings::default(), REFERENCE, view);
+    let mut widths = std::collections::HashMap::new();
+    for e in expect {
+        if let Target::Text(t) = &e.target {
+            if let Ok(found) = ui.find(t.as_str()) {
+                widths.insert(t.clone(), found.bounds().width);
+            }
+        }
+    }
+    widths
 }
 
 /// Renders `view` at `window` and asserts every one of `expect` is
@@ -189,8 +267,17 @@ fn sidebar_group_labels(locale: Locale) -> [Expect; 3] {
 /// set) is at least that large. `what` names the failing combination in
 /// the panic. Takes a plain `Element`, not `&OrbokApp`, so this file's
 /// own red-first proof tests can hand it a synthetic, deliberately
-/// broken one without touching production code.
-fn assert_matrix(view: iced::Element<'_, Message>, window: Size, what: &str, expect: &[Expect]) {
+/// broken one without touching production code. `natural` is this same
+/// view's own [`natural_widths`] (an empty map exempts every label from
+/// the Review 336 §2 check below, which the red-first proofs rely on
+/// since they are testing the *other* checks).
+fn assert_matrix(
+    view: iced::Element<'_, Message>,
+    window: Size,
+    what: &str,
+    expect: &[Expect],
+    natural: &std::collections::HashMap<String, f32>,
+) {
     let mut ui = Simulator::with_size(iced::Settings::default(), window, view);
     for e in expect {
         let describe = e.target.describe();
@@ -273,6 +360,25 @@ fn assert_matrix(view: iced::Element<'_, Message>, window: Size, what: &str, exp
                 "{what}: {describe} is fully hidden, but not because it scrolled \
                  below the window's bottom: bounds {bounds:?}"
             ),
+        }
+        // Review 336 §2: a label that is visible and not (by the checks
+        // above) clipped sideways can still have been squeezed narrower
+        // than it needs -- exactly how "Models" read at 9.26 px on snora
+        // 0.67 before going fully invisible at 0.69, passing every check
+        // above both times. Every `Target::Text` that isn't allowed to
+        // wrap must be at least as wide here as it is at `REFERENCE`.
+        if let Target::Text(t) = &e.target {
+            if !e.may_wrap {
+                if let Some(&nat) = natural.get(t.as_str()) {
+                    assert!(
+                        bounds.width >= nat - 0.5,
+                        "{what}: {describe}'s width ({:.2}) is squeezed narrower \
+                         than its natural (unconstrained, {REFERENCE:?}) width \
+                         ({nat:.2})",
+                        bounds.width
+                    );
+                }
+            }
         }
         if let Some((min_w, min_h)) = e.min {
             assert!(
@@ -397,12 +503,14 @@ fn the_search_page_with_a_result_matrix() {
                 label(tr(locale, MessageKey::SearchModeAuto))
             });
             expect.push(label("Quarterly report"));
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("search+result, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -458,6 +566,7 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
             } else {
                 label(tr(locale, MessageKey::SearchScopeOnly))
             });
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
@@ -466,6 +575,7 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
                         "search, one folder chosen by default, {locale:?}, {scale:?}, {window:?}"
                     ),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -536,12 +646,14 @@ fn the_search_page_with_two_folders_and_no_location_matrix() {
                 expect.push(label("Projects"));
             }
             expect.push(label(tr(locale, MessageKey::SearchFolderNotChosen)));
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("search, two folders, none chosen, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -587,12 +699,14 @@ fn the_folders_page_matrix() {
             } else {
                 label(tr(locale, MessageKey::SearchScopeSubfolders))
             });
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("folders, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -647,12 +761,14 @@ fn the_settings_page_matrix() {
                     switch(name)
                 });
             }
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("settings, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -681,12 +797,14 @@ fn the_wizard_s_first_screen_matrix() {
                 label(tr(locale, MessageKey::WizardTitleNotConfigured)),
                 label(tr(locale, MessageKey::WizardDownloadAction)),
             ];
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("wizard first screen, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -721,12 +839,14 @@ fn the_notice_matrix() {
             // Task 127's own `the_sidebar_and_its_tooltip_take_the_scaled_tokens`
             // already hit this same `Simulator::find` limitation for a
             // tooltip and documents it the same way.
+            let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
                     app.view(),
                     window,
                     &format!("notice, {locale:?}, {scale:?}, {window:?}"),
                     &expect,
+                    &natural,
                 );
             }
         }
@@ -754,6 +874,7 @@ fn a_missing_named_element_is_caught() {
         NARROW,
         "red-first proof: missing label",
         &[label("a label this page never shows")],
+        &std::collections::HashMap::new(),
     );
 }
 
@@ -781,6 +902,7 @@ fn a_real_row_forced_narrower_than_its_minimum_is_caught_overflowing() {
         Size::new(80.0, 1400.0),
         "red-first proof: overflow",
         &[label(tr(Locale::Ja, MessageKey::SearchModeAuto))],
+        &std::collections::HashMap::new(),
     );
 }
 
@@ -807,6 +929,7 @@ fn the_min_size_check_catches_a_control_under_the_floor() {
             NARROW,
             "red-first proof: hit area",
             &[switch_min("reduce-motion", 44.0, 100.0)],
+            &std::collections::HashMap::new(),
         );
     }));
     assert!(
@@ -831,6 +954,7 @@ fn the_min_size_check_passes_a_control_that_meets_its_floor() {
             10.0,
             10.0,
         )],
+        &std::collections::HashMap::new(),
     );
 }
 
