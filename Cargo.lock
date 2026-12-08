@@ -4662,9 +4662,9 @@ dependencies = [
 
 [[package]]
 name = "snora"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf85200051186d053bcfbb3a86e5de6548869499823308ad04d138c15823ea4c"
+checksum = "9e37d48460eef3b65a8be9506488644b0165deecfab76a6f9d03e2788fa4ebf5"
 dependencies = [
  "iced",
  "iced_runtime",
@@ -4677,34 +4677,35 @@ dependencies = [
 
 [[package]]
 name = "snora-core"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36e699c2d3b9ae86806d54111bbf3f4e13c413d3c009344ca20309108fa6b0d0"
+checksum = "50576e558879d85e5567c12e3082b1065816431b889c82ee9b6922dadb36527a"
 dependencies = [
  "lucide-icons",
 ]
 
 [[package]]
 name = "snora-design"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a72a84119311e2a616a4337ef43a649ae7da6084e24b2308730b5a88b13492f"
+checksum = "a8bade6d2000bb5ee1dfdc5a31a7f25d29ba92d310019674964336c82a770750"
 
 [[package]]
 name = "snora-interaction"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b78509fce63e2ada6ddcd975832ff829b12e4db7f74166c7ab3c4339122506f"
+checksum = "02836ebe896de86d1f0e784e94125cc1ed977efdebcf972940fb57bf51b425f8"
 dependencies = [
  "iced",
  "iced_core",
+ "iced_graphics",
 ]
 
 [[package]]
 name = "snora-style"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87c832406b29bb90a4f6a76e91856332b9ea465318edfeb69f9338414544f874"
+checksum = "9f2fdfee60e7cc2027fb8d1975d5a8fb48894c293f7f4862d3cf31d864ded2fd"
 dependencies = [
  "iced",
  "snora-design",
@@ -4712,9 +4713,9 @@ dependencies = [
 
 [[package]]
 name = "snora-widgets"
-version = "0.67.0"
+version = "0.69.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e55d05bfc133491f7beccc7c59b38e037a6612edb6d3e47f0a53b2ef91379f33"
+checksum = "eea32bf86db9575ce7af1578ae2c6eda86cf720325bfccda78d1974c14dc91f2"
 dependencies = [
  "iced",
  "lucide-icons",

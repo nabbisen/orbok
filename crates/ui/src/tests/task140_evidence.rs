@@ -118,3 +118,84 @@ fn task151_sidebar_request_pictures() {
         );
     }
 }
+
+/// Task 158 (snora 0.69): the two pictures its own guides' "Re-check"
+/// tables point at that `task140_pictures` does not already cover --
+/// neither of its builders puts a chip on screen, and it deliberately
+/// holds theme fixed (`task148_layout_matrix`'s own doc comment, "Theme:
+/// deliberately not varied here"). A removable chip's `×`/chevron (now
+/// drawn from snora's own font, §6 of the 0.68→0.69 guide) and the
+/// `high_contrast_*` presets' now-shadowless raised surfaces (§5) both
+/// need a theme/state combination neither existing builder reaches.
+#[test]
+#[ignore]
+fn task158_snora_069_pictures() {
+    let _guard = iced_test_guard();
+
+    fn chosen_folder_chip_app(locale: Locale, scale: TextScale) -> crate::shell::OrbokApp {
+        use crate::state::{AppState, Message, SearchLocation, SourceCard, ViewId};
+        use orbok_core::{SourceId, SourceStatus};
+
+        let mut state = AppState {
+            locale,
+            active_view: ViewId::Search,
+            show_advanced: true,
+            ..AppState::default()
+        };
+        state.sources.push(SourceCard {
+            display_name: "Documents".into(),
+            display_path: "/home/user/Documents".into(),
+            indexed: 3,
+            stale: 0,
+            failed: 0,
+            no_text_found: 0,
+            unfinished_jobs: 0,
+            status: SourceStatus::Active,
+            source_id: "s1".into(),
+            covers_subfolders: true,
+        });
+        state.search_location.selected = Some(SearchLocation::remembered(
+            SourceId::from_string("s1".to_string()),
+            "Documents",
+        ));
+        state.update(&Message::SetTextScale(scale));
+        crate::shell::OrbokApp::with_state(state)
+    }
+
+    fn settings_high_contrast_app(locale: Locale, scale: TextScale) -> crate::shell::OrbokApp {
+        use crate::state::{AppState, Message, ViewId};
+        use crate::theme::Theme;
+
+        let mut state = AppState {
+            locale,
+            active_view: ViewId::Settings,
+            ..AppState::default()
+        };
+        state.update(&Message::SetTheme(Theme::HighContrastLight));
+        state.update(&Message::SetTextScale(scale));
+        crate::shell::OrbokApp::with_state(state)
+    }
+
+    for &locale in Locale::ALL {
+        let name = match locale {
+            Locale::En => "en",
+            Locale::Ja => "ja",
+        };
+        snapshot(
+            chosen_folder_chip_app,
+            locale,
+            TextScale::Default,
+            REFERENCE,
+            "task158",
+            &format!("search-chosen-folder-chip-{name}"),
+        );
+        snapshot(
+            settings_high_contrast_app,
+            locale,
+            TextScale::Default,
+            REFERENCE,
+            "task158",
+            &format!("settings-high-contrast-{name}"),
+        );
+    }
+}
