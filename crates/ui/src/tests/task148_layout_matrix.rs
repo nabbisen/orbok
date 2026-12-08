@@ -253,10 +253,10 @@ fn natural_widths(
     let mut ui = Simulator::with_size(iced::Settings::default(), REFERENCE, view);
     let mut widths = std::collections::HashMap::new();
     for e in expect {
-        if let Target::Text(t) = &e.target {
-            if let Ok(found) = ui.find(t.as_str()) {
-                widths.insert(t.clone(), found.bounds().width);
-            }
+        if let Target::Text(t) = &e.target
+            && let Ok(found) = ui.find(t.as_str())
+        {
+            widths.insert(t.clone(), found.bounds().width);
         }
     }
     widths
@@ -367,18 +367,17 @@ fn assert_matrix(
         // 0.67 before going fully invisible at 0.69, passing every check
         // above both times. Every `Target::Text` that isn't allowed to
         // wrap must be at least as wide here as it is at `REFERENCE`.
-        if let Target::Text(t) = &e.target {
-            if !e.may_wrap {
-                if let Some(&nat) = natural.get(t.as_str()) {
-                    assert!(
-                        bounds.width >= nat - 0.5,
-                        "{what}: {describe}'s width ({:.2}) is squeezed narrower \
-                         than its natural (unconstrained, {REFERENCE:?}) width \
-                         ({nat:.2})",
-                        bounds.width
-                    );
-                }
-            }
+        if let Target::Text(t) = &e.target
+            && !e.may_wrap
+            && let Some(&nat) = natural.get(t.as_str())
+        {
+            assert!(
+                bounds.width >= nat - 0.5,
+                "{what}: {describe}'s width ({:.2}) is squeezed narrower \
+                 than its natural (unconstrained, {REFERENCE:?}) width \
+                 ({nat:.2})",
+                bounds.width
+            );
         }
         if let Some((min_w, min_h)) = e.min {
             assert!(
