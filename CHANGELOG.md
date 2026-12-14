@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change (RFC-067): MPL-2.0 and permissive licences only, never GPL or
   LGPL; crates.io only.
 
-## [0.32.0] — 2026-12-01
+## [0.32.0] — 2026-12-15
 
 ### Security
 
@@ -40,7 +40,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Toasts and notices now show their kind with a small mark beside the
   text (an error, a warning, information, success), so the kind is never
   told by colour alone.
-- snora 0.57 → 0.67.
+- When the keyboard moves focus to a control outside the visible part of
+  a page, the page scrolls to show it.
+- snora 0.57 → 0.69.
+
+### Fixed
+
+- At the largest text size, a tab's name could be squeezed until it
+  couldn't be read in a narrow window. orbok's minimum window width
+  grows from 450 to 550 px, so every name fits.
 
 ### Removed
 

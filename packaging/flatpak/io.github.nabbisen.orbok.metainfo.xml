@@ -159,12 +159,14 @@
     </screenshot>
   </screenshots>
   <releases>
-    <release version="0.32.0" date="2026-12-01">
+    <release version="0.32.0" date="2026-12-15">
       <description>
         <ul>
           <li>Every control can now be reached and used with the keyboard alone: Tab and Shift+Tab move between them, and Enter or Space presses them.</li>
+          <li>When the keyboard moves focus to a control outside the visible part of a page, the page scrolls to show it.</li>
           <li>Toasts and notices show their kind with a small mark, not by colour alone.</li>
           <li>Every label reaches 7:1 contrast in Light and Dark, including the names of tabs not open and buttons while hovered or pressed.</li>
+          <li>Fixed: at the largest text size, a tab's name could be squeezed until it couldn't be read in a narrow window. orbok's minimum window width grows from 450 to 550 px, so every name fits.</li>
           <li>Security: a dependency (url) is updated for an advisory.</li>
         </ul>
       </description>
