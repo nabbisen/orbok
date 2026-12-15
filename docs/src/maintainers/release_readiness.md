@@ -82,6 +82,7 @@ review before a release is cut.
 | i18n literal-copy gate | `fast` job: `i18n literal-copy gate`; `release` job: self-test + gate | None. |
 | Exhaustive i18n catalog tests | `fast` job: `exhaustive i18n catalog tests`; `release` job: `workspace library tests` | Manual Japanese QA (Settings section below) covers correctness/register; the gate only covers presence. |
 | Version and lockfile coherence | `release` job: `version and lockfile coherence`, plus `--version` after release build | Tag and release-note correctness remain owner responsibilities. |
+| Publishable workspace dependencies (Task 159) | `fast` job: self-test + gate (`bash scripts/check-publishable-deps.sh`) | None. |
 | Supply-chain vulnerability baseline | `security` job: `audit dependencies` | None. |
 | Audit ignore-list integrity | `security` job: self-test + gate | None. |
 | Dependency licence and source policy (RFC-067) | `security` job: self-test + `cargo deny check licenses sources` | None. |
