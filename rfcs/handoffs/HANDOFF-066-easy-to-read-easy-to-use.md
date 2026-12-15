@@ -2,9 +2,9 @@
 
 **Project:** orbok\
 **RFC:** 066\
-**Lifecycle stage:** orbok's own part landed in 0.31.0 (Task 140). Keyboard reach and snora 0.67 landed on `main` and were accepted on 2026-12-01: §3 below is done (`bde976e`, `e314dd0`, `a541586`). Next: the closure record, once 0.32.0 ships.\
+**Lifecycle stage:** implemented and released in 0.32.0; RFC-066 closed 2026-12-15 (closure record `rfcs/closures/066-easy-to-read-easy-to-use.md`).\
 **Primary owner:** `crates/ui/src/components.rs`, `crates/ui/src/views.rs`, `crates/ui/src/views/`, `crates/ui/src/shell.rs`, `crates/ui/src/tests/`\
-**RFC:** [`../accepted/066-easy-to-read-easy-to-use.md`](../accepted/066-easy-to-read-easy-to-use.md)
+**RFC:** [`../done/066-easy-to-read-easy-to-use.md`](../done/066-easy-to-read-easy-to-use.md)
 
 > **Scope rule:** every control reachable by keyboard, every word at 7 : 1,
 > every control at least 44 × 44 px, at every text size, in both languages,

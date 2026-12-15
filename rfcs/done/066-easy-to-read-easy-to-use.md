@@ -3,8 +3,9 @@
 **Project:** orbok\
 **RFC:** 066\
 **Title:** Easy to Read, Easy to Use\
-**Status:** Accepted\
+**Status:** Implemented (0.32.0)\
 **Accepted:** 2026-11-04 by the project owner, with "Largest" / 「最大」 (§3.2)\
+**Implemented:** 2026-12-15, released in 0.32.0 (Tasks 140, 151 and 158). Closure record: `rfcs/closures/066-easy-to-read-easy-to-use.md`\
 **Target milestone:** accessibility for older users (after the AUR publication and Task 139)\
 **Date:** 2026-11-04\
 **Related RFCs:** RFC-032 (tokens and themes); RFC-034 (accessibility conformance); RFC-035 (inclusive design, text size); RFC-041 (plain language)\
