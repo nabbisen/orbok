@@ -1,8 +1,8 @@
 # orbok Implementation Roadmap
 
-## Current Status (2026-11-18)
+## Current Status (2026-12-15)
 
-Shipped: **0.31.0**. Latest tagged release: **0.31.0**, also the newest on crates.io. Linux distribution: Flathub (RFC-065 Amendment 2, 2026-11-22; the AUR was dropped). Each RFC's state is
+Shipped: **0.32.0**. Latest tagged release: **0.32.0**, also the newest on crates.io. Linux distribution: Flathub (RFC-065 Amendment 2, 2026-11-22; the AUR was dropped). Each RFC's state is
 indexed in [`rfcs/README.md`](rfcs/README.md). The nine entries that made a
 false claim about the product were dispositioned under RFC-063 on
 2026-09-02 — moved back to `accepted/` or `proposed/`, or annotated with the
@@ -72,7 +72,12 @@ across v0.16.0–v0.24.0:
   combination (Task 148). The cache format moves forward, one way
   (localcache 0.26). No catalog migration.
 
-Stack: snora 0.57 / iced 0.14, localcache 0.26 + rusqlite 0.41.
+- 0.32.0 — every control reachable and usable by keyboard alone, the page
+  scrolling to what is focused (RFC-066, Tasks 151 and 158); toasts and
+  notices marked by kind; every label at 7:1 (snora 0.69); the minimum
+  window widened to 550 px so no tab name is squeezed at ×2.0; the AUR
+  recipes removed (RFC-065 Amendment 2). No migration.
+Stack: snora 0.69 / iced 0.14, localcache 0.26 + rusqlite 0.41.
 
 ## Forward Plan — revised 2026-09-01 after an external architecture audit
 
