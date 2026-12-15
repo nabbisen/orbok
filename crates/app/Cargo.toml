@@ -72,4 +72,7 @@ sha2                        = { workspace = true }
 # orbok-bench's own second labeled query (`queries::LABELED_QUERIES[1]`,
 # "ERR-4042" -- index 0 returns zero results on the synthetic benchmark
 # corpus), not a query invented for this test alone.
-orbok-bench                 = { workspace = true }
+# Path only, no version: `cargo publish` drops a path-only dev-dependency.
+# `orbok-bench` is never published, so a versioned one makes `orbok`
+# unpublishable (0.32.0 had to be published with this line patched).
+orbok-bench                 = { path = "../bench" }
