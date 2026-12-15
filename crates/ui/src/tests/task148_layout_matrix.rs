@@ -792,10 +792,21 @@ fn the_wizard_s_first_screen_matrix() {
     for &locale in Locale::ALL {
         for &scale in TextScale::ALL {
             let app = wizard_app(locale, scale);
-            let expect = [
+            let mut expect = vec![
                 label(tr(locale, MessageKey::WizardTitleNotConfigured)),
                 label(tr(locale, MessageKey::WizardDownloadAction)),
             ];
+            // Task 160: RFC-066's criterion 3, "the first screen offers
+            // Language and Text size" -- the same choice rows Settings
+            // uses (`language_choice_row`, `text_scale_choice_row`),
+            // checked here for presence and full visibility the same way
+            // the Settings page matrix checks its own choice rows.
+            expect.extend(Locale::ALL.iter().map(|l| label(l.display_name())));
+            expect.extend(
+                TextScale::ALL
+                    .iter()
+                    .map(|t| label(tr(locale, t.label_key()))),
+            );
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
