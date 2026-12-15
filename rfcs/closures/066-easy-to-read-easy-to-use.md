@@ -55,8 +55,12 @@ components and copy as Settings.
 size above everything else, in both languages and at ×2.0, in the headless
 pictures `wizard-worst-case-ja-largest-narrow` and
 `wizard-baseline-en-default-1280x720` (Review 320 §1).
-→ where verified: by reading and by the pictures; no automated assertion yet
-(see "Criteria not met").
+→ where verified: by the pictures, and since 2026-12-15 by
+`the_wizard_s_first_screen_matrix` (`crates/ui/src/tests/task148_layout_matrix.rs`,
+Task 160, `fb76569`), which expects both language choices and every text
+size's label on the first screen, present and fully visible, in every
+combination. Removing `language_choice_row` from the first screen made it
+fail ("\"English\" is not on the page").
 
 ### 4. `a11y.rs` audits every rendered text pair at 7 : 1, the accent and the placeholder included. The only exceptions are listed with their snora reason, and removed when snora delivers.
 
@@ -129,6 +133,5 @@ needed.
   on the shared desktop awaits the owner's decision on the GUI rule. What a
   real window adds here is font rendering, and the semibold pictures already
   showed that.
-- **Criterion 3 has no automated assertion yet,** only the code and the
-  pictures. A follow-up adds the Language and Text size choices to the
-  wizard's layout-matrix expectations, so they can't disappear unseen.
+- ~~Criterion 3 has no automated assertion yet~~ — added after closing,
+  2026-12-15 (Task 160, `fb76569`); see criterion 3.
