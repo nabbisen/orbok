@@ -93,6 +93,7 @@ under RFC-000.
 | 059 | HANDOFF-059-slice6-idle-time-cache-bound | Slice 6 only: the extraction-cache size bound, enforced at scheduler idle |
 | 062 | HANDOFF-062-migration-integrity-and-schema-guards | the 0007 repair, the downgrade guard, and a gate that must grandfather one comment-only edit |
 | 065 | HANDOFF-065-flatpak-on-flathub | the sandbox measured on a local, never-submitted build, inside the project; Flathub's own files stay the owner's |
+| 065 | HANDOFF-065-flatpak-built-on-ci | RFC-065 Amendment 3: AppStream and desktop entry validated strictly on every change, the cargo-sources generator pinned, and the release rehearsal building and linting the Flatpak on x86_64 and aarch64 as evidence for the owner |
 | 066 | HANDOFF-066-easy-to-read-easy-to-use | what landed (0.31.0, snora 0.67, keyboard reach), and the open work: a choice of one `snora::control` per option, the 44 px floor asserted again, every page reachable on a first run |
 | 066 | HANDOFF-066-follow-up-snora-0.74 | after RFC-066's closure: snora 0.69 → 0.74 (direction argument, wider controls, legible disabled controls), choices back to `radio_group` with a disabled option and arrow keys, "Follow system" choosing high contrast through `system-appearance` |
 | 067 | HANDOFF-067-dependency-licences-and-sources | `deny.toml` (licences and sources), the CI step, a self-test that a GPL/LGPL-only crate is rejected, and the docs |

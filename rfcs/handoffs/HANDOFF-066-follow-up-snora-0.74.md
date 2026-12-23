@@ -108,6 +108,20 @@ The disabled look changed twice (0.73 and 0.74) and every button is wider. **Mak
 
 Put them under `.git-exclude/` and list their paths in the review request.
 
+**The metainfo's screenshots are renewed too** (RFC-065 Amendment 3; the Flathub submission should show the current app). Today's four are 0.29.0's Store pictures. Make the same four scenes again, in English, after §1–§4:
+- search by meaning;
+- search in the dark theme;
+- Settings, privacy;
+- the first run.
+
+Rules for them:
+- Put them in `packaging/flatpak/screenshots/`.
+- Make them headless, at a window size Flathub's guidelines accept.
+- Commit them on their own.
+- Then point the metainfo's `<image>` URLs at **that commit's full hash** (not a branch, and not a tag that does not exist yet), with each caption still true.
+
+The Windows Store listing keeps its own pictures; changing them is not part of this.
+
 ## Local machine
 
 **CI first.** Build and test locally only the crate a step touches (`orbok-ui` for §2–§3), through `.git-exclude/tools/cool-run.sh`, and not while the load average says someone else is building. The layout and keyboard matrices run on CI.

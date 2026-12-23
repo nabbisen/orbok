@@ -5,7 +5,7 @@
 **Title:** orbok on Flathub\
 **Status:** Accepted\
 **Accepted:** 2026-10-21 by the project owner, with the application ID (§3.1) and the summary line (§3.4)\
-**Amended:** 2026-10-27, Amendment 1 (§9): Flathub's generative-AI policy; the AUR comes first. 2026-11-22, Amendment 2 (§10): the AUR is dropped; Flathub is orbok's Linux channel\
+**Amended:** 2026-10-27, Amendment 1 (§9): Flathub's generative-AI policy; the AUR comes first. 2026-11-22, Amendment 2 (§10): the AUR is dropped; Flathub is orbok's Linux channel. 2026-12-23, Amendment 3 (§11): the Flatpak is built and linted on CI before each release, as evidence for the owner\
 **Deferred:** 2026-11-08 by the project owner; **reopened 2026-11-22** by the owner (Amendment 2)\
 **Target milestone:** Linux distribution (the release after 0.29.0)\
 **Date:** 2026-10-21\
@@ -342,3 +342,48 @@ put that effort into Flathub instead.
   entry and icon set."
 
 Everything else stands, including Amendment 1's decisions 2 and 3.
+
+## 11. Amendment 3 — 2026-12-23: the Flatpak is built and linted on CI, as evidence
+
+**Why.** logolig, the first of the owner's applications on Flathub, shared what its first submission and its updates taught it
+(`.git-exclude/upstream/logolig/receive/logolig-to-app-teams-flathub-publication-and-update-2026-12-23.md`). Four of its lessons
+apply to orbok:
+- Flathub's check fails on AppStream warnings, not only errors.
+- An unpinned `flatpak-cargo-generator` is a supply-chain hole. orbok's `packaging/flatpak/test/build.sh` fetches it from
+  `master`.
+- Flathub builds for x86_64 and aarch64 unless the app says otherwise.
+- A rehearsal that does not build the Flatpak cannot catch a Flatpak defect. logolig's first CI-prepared update failed on the
+  real release for exactly that reason.
+
+The fourth also matters here for heat: building 642 crates in `flatpak-builder` is the heaviest thing a release could ask of
+the owner's machine.
+
+**Decided (the architect, 2026-12-23):**
+1. **Every change** validates the AppStream metadata with `appstreamcli validate --strict` and the desktop entry with
+   `desktop-file-validate`, in CI's fast gate.
+2. **The generator is pinned:** one commit of `flatpak/flatpak-builder-tools`, its file's `sha256` checked before it runs, and
+   its Python dependencies at exact versions. The same pin is what the owner uses (decision 4).
+3. **`release-checks.yml`, the release rehearsal, builds the Flatpak** on x86_64 and on aarch64:
+   - from the candidate commit's release archive (RFC-051's archive is reproducible, so its `sha256` is the published one);
+   - with `cargo-sources.json` generated from that commit's `Cargo.lock`;
+   - offline, with the test manifest's six permissions (§3.2).
+   It then lints the manifest and the built repository with Flathub's `flatpak-builder-lint`. Any finding that is not on a
+   committed list of expected ones, each with its reason (the `home:ro` exception first), fails the job.
+   The job uploads one artifact, `flathub-evidence-<version>`:
+   - `cargo-sources.json`;
+   - a report with the archive's `sha256`, the `cargo-sources.json` `sha256`, the generator's commit, the lint findings, and
+     the result per architecture.
+4. **The owner's steps in §3.5.2 do not change.** The owner still writes the manifest, generates `cargo-sources.json` with the
+   pinned generator, opens the pull request and merges it. The report adds one check: the owner's `cargo-sources.json` has
+   the report's `sha256`. If it does, the owner's file is one that CI has already built and linted. If it does not, something
+   differs, and the owner stops.
+5. **Evidence only.** The job writes nothing to Flathub and holds no token (§3.5.3 stands). A red Flatpak job is a finding
+   for the architect, not a release blocker by itself: the architect decides whether the release waits.
+6. **The aarch64 result decides `flathub.json`.** If aarch64 does not build, the owner's submission carries
+   `only-arches: [x86_64]` until it does. The report says which.
+7. **The metainfo's screenshots** must exist at the tag or full commit their URLs name, never a branch; checked in the fast gate with `git cat-file`. The
+   newest `<release>` date must lie within 3 days of the release commit's date; checked in the rehearsal.
+
+**Unchanged:** §3.2's permissions, §3.3's source (the archive by URL and `sha256`), §3.5 and §9: nothing intended for Flathub
+is written by anyone but the owner.
+
