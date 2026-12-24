@@ -257,6 +257,9 @@ pub fn message(key: MessageKey) -> &'static str {
             "orbok couldn't start getting your files ready to search. Restart orbok, or check that its local files are reachable."
         }
         SettingsThemeHeading => "Theme",
+        SettingsThemeHint => {
+            "\"Follow system\" uses your system's light or dark setting, and a high-contrast theme when your system asks for more contrast."
+        }
         ThemeSystem => "Follow system",
         ThemeLight => "Light",
         ThemeDark => "Dark",

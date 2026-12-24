@@ -261,6 +261,9 @@ pub fn message(key: MessageKey) -> &'static str {
             "orbokがファイルを検索できるようにする準備を開始できませんでした。orbokを再起動するか、ローカルファイルにアクセスできるか確認してください。"
         }
         SettingsThemeHeading => "テーマ",
+        SettingsThemeHint => {
+            "「システムに合わせる」は、システムのライト・ダークの設定に従います。システムでコントラストを上げる設定にしているときは、ハイコントラストのテーマになります。"
+        }
         ThemeSystem => "システムに合わせる",
         ThemeLight => "ライト",
         ThemeDark => "ダーク",

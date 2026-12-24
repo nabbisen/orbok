@@ -1,5 +1,25 @@
 # Settings Reference
 
+## Appearance
+
+| Setting | Values | Default |
+|---|---|---|
+| `theme` | `system`, `light`, `dark`, `high_contrast_light`, `high_contrast_dark` | `system` |
+
+**Follow system** (the default) follows your system's appearance, and keeps
+following it while orbok runs:
+
+| Your system | orbok uses |
+|---|---|
+| Light | Light |
+| Dark | Dark |
+| Light, with more contrast | High contrast (light) |
+| Dark, with more contrast | High contrast (dark) |
+
+Until your system answers, orbok uses Light. Any other theme you choose
+stays as it is, whatever your system says. `ORBOK_THEME` overrides both
+for one run.
+
 ## Index Quality
 
 | Setting | Values | Default |
@@ -31,6 +51,7 @@
 | Variable | Purpose |
 |---|---|
 | `ORBOK_DATA_DIR` | Override the whole local profile — catalog, cache, models, and settings — standard mode only; rejected if combined with `--portable` |
+| `ORBOK_THEME` | Override the resolved theme for one run (see [Appearance](#appearance)) |
 | `RUST_LOG` | Tracing log level (e.g. `orbok=debug`) |
 
 See [Quick Start: Data directory](../users/quick_start.md#data-directory)

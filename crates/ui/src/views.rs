@@ -1607,6 +1607,9 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
         // Theme
         text(tr(locale, MessageKey::SettingsThemeHeading)).size(theme::body_s(tokens, sc)),
         theme_row,
+        text(tr(locale, MessageKey::SettingsThemeHint))
+            .size(theme::meta_s(tokens, sc))
+            .line_height(theme::meta_lh(tokens)),
         // Text size
         text(tr(locale, MessageKey::SettingsTextScaleHeading)).size(theme::body_s(tokens, sc)),
         text_scale_choice_row(state),

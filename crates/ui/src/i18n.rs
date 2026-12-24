@@ -338,6 +338,10 @@ message_keys! {
     NoticePreparationCouldNotStartTitle,
     NoticePreparationCouldNotStartBody,
     SettingsThemeHeading,
+    /// HANDOFF-066 follow-up §5 (Review 339 §5): shown under the theme
+    /// choice, the same way `SettingsReduceMotionHint` is shown under
+    /// its switch.
+    SettingsThemeHint,
     ThemeSystem,
     ThemeLight,
     ThemeDark,

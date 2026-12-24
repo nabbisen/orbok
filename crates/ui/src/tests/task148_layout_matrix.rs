@@ -752,6 +752,8 @@ fn the_settings_page_matrix() {
                     .map(|t| choice_label(t.label_key())),
             );
             expect.extend(TextScale::ALL.iter().map(|t| choice_label(t.label_key())));
+            // Review 339 §5: the theme choice's own hint.
+            expect.push(label(tr(locale, MessageKey::SettingsThemeHint)));
             expect.push(label(tr(locale, MessageKey::ClearRecentSearches)));
             // Task 140 §3: the house 44 px minimum, now met (the switch's
             // own `size` grew to `tokens.targets.min` -- `components::switch`'s
