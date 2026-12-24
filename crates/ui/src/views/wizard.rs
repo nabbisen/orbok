@@ -81,13 +81,13 @@ fn choose_folder_button(
     };
     let press = (!state.wizard_picker_in_progress).then_some(Message::WizardChooseFolder);
     if filled {
-        snora::control(content())
+        snora::control(content(), components::direction())
             .padding(control_padding(tokens))
             .on_press_maybe(press)
             .style(components::filled(tokens))
             .into()
     } else {
-        snora::control(content())
+        snora::control(content(), components::direction())
             .padding(control_padding(tokens))
             .on_press_maybe(press)
             .style(components::outlined(tokens))
@@ -241,6 +241,7 @@ fn page_setup<'a>(
                         .size(theme::body_s(tokens, sc)),
                 ]
                 .spacing(tokens.spacing.xs),
+                components::direction(),
             )
             .on_press(Message::DownloadModel)
             .style(components::filled(tokens)),
@@ -307,6 +308,7 @@ fn page_setup<'a>(
     col = col.push(
         snora::control(
             text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),
+            components::direction(),
         )
         .on_press(Message::WizardSkip)
         .style(components::outlined(tokens)),
@@ -382,11 +384,13 @@ fn page_download_consent<'a>(
         hrow![
             snora::control(
                 text(tr(locale, MessageKey::ModelConsentConfirm)).size(theme::body_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::ConfirmModelDownload)
             .style(components::filled(tokens)),
             snora::control(
                 text(tr(locale, MessageKey::ModelConsentCancel)).size(theme::body_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::CancelModelDownload)
             .style(components::outlined(tokens)),
@@ -466,6 +470,7 @@ fn page_downloading<'a>(
             snora::control(
                 text(tr(locale, MessageKey::WizardActionCancelDownload))
                     .size(theme::meta_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::CancelDownloadInProgress)
             .style(components::outlined(tokens)),
@@ -502,11 +507,13 @@ fn page_download_failed(
             .line_height(theme::body_lh(tokens)),
         snora::control(
             text(tr(locale, MessageKey::ModelDownloadRetry)).size(theme::body_s(tokens, sc)),
+            components::direction(),
         )
         .on_press(Message::RetryModelDownload)
         .style(components::filled(tokens)),
         snora::control(
             text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),
+            components::direction(),
         )
         .on_press(Message::WizardSkip)
         .style(components::outlined(tokens)),
@@ -555,6 +562,7 @@ fn page_checked<'a>(
                         .size(theme::body_s(tokens, sc)),
                 ]
                 .spacing(tokens.spacing.xs),
+                components::direction(),
             )
             .on_press(Message::WizardAccept)
             .style(components::filled(tokens)),
@@ -593,11 +601,13 @@ fn page_checked<'a>(
                     text(tr(locale, MessageKey::WizardBack)).size(theme::meta_s(tokens, sc)),
                 ]
                 .spacing(tokens.spacing.xs),
+                components::direction(),
             )
             .on_press(Message::WizardBack)
             .style(components::outlined(tokens)),
             snora::control(
-                text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc))
+                text(tr(locale, MessageKey::WizardActionSkip)).size(theme::meta_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::WizardSkip)
             .style(components::outlined(tokens)),
@@ -653,6 +663,7 @@ fn page_ready<'a>(
                                     .size(theme::body_s(tokens, sc)),
                             ]
                             .spacing(tokens.spacing.xs),
+                            components::direction(),
                         )
                         .on_press(Message::WizardAccept)
                         .style(components::filled(tokens)),
@@ -666,6 +677,7 @@ fn page_ready<'a>(
                                     .size(theme::meta_s(tokens, sc)),
                             ]
                             .spacing(tokens.spacing.xs),
+                            components::direction(),
                         )
                         .on_press(Message::WizardBack)
                         .style(components::outlined(tokens)),
@@ -691,6 +703,7 @@ fn page_ready<'a>(
                     snora::control(
                         text(tr(locale, MessageKey::ModelLoadRetry))
                             .size(theme::body_s(tokens, sc)),
+                        components::direction(),
                     )
                     .on_press(Message::WizardRetryModelLoad)
                     .style(components::filled(tokens)),
@@ -701,6 +714,7 @@ fn page_ready<'a>(
                     snora::control(
                         text(tr(locale, MessageKey::WizardActionSkip))
                             .size(theme::meta_s(tokens, sc)),
+                        components::direction(),
                     )
                     .on_press(Message::WizardSkip)
                     .style(components::outlined(tokens)),
@@ -717,6 +731,7 @@ fn page_ready<'a>(
                     snora::control(
                         text(tr(locale, MessageKey::ModelPersistenceRetry))
                             .size(theme::body_s(tokens, sc)),
+                        components::direction(),
                     )
                     .on_press(Message::WizardAccept)
                     .style(components::filled(tokens)),
@@ -726,6 +741,7 @@ fn page_ready<'a>(
                     snora::control(
                         text(tr(locale, MessageKey::WizardActionSkip))
                             .size(theme::meta_s(tokens, sc)),
+                        components::direction(),
                     )
                     .on_press(Message::WizardSkip)
                     .style(components::outlined(tokens)),

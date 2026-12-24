@@ -7,13 +7,16 @@
 //! `iced::widget::button` has no `.id()` (confirmed: not in
 //! `iced_widget::button`'s own API), so a plain button's *own* padded
 //! bounds cannot be selected directly the way `components::switch_id`
-//! lets the switch's container be. `icon_primary`, `icon_secondary` and
-//! `components::choice` are each measured per Review 320 §4.1: click the
-//! four corners of a 44x44 square centered on the control's own label
-//! and assert a message arrives from every corner -- "that is what 'a
-//! 44 px hit area' means, whatever the button is built from," not a
-//! padding constant added to the label's own bounds (which missed a
-//! choice-padding regression, Review 320's own mutation T5).
+//! lets the switch's container be. `icon_primary` and `icon_secondary`
+//! are each measured per Review 320 §4.1: click the four corners of a
+//! 44x44 square centered on the control's own label and assert a message
+//! arrives from every corner -- "that is what 'a 44 px hit area' means,
+//! whatever the button is built from," not a padding constant added to
+//! the label's own bounds (which missed a choice-padding regression,
+//! Review 320's own mutation T5). `components::choice` (HANDOFF-066
+//! follow-up §3: an option in a `snora::design::radio_group` now, not a
+//! `snora::control` of its own) is measured the same way in spirit, but
+//! anchored differently -- see `option_anchor`'s own doc comment below.
 //!
 //! snora's own controls (button, chip, tab, sidebar item) get the same
 //! floor from `tokens.targets.min` (Task 140 §1a.2, `theme::Theme::tokens`)
@@ -191,35 +194,115 @@ fn icon_secondary_is_at_least_44_square() {
     );
 }
 
-/// `components::choice` (a Settings text-size option) -- same
-/// four-corner check as `icon_primary`.
-///
-/// Task 151 §2.1/§2.2 first tried `snora::radio_group` here, which
-/// Review 328 §3.1 rejected: it sizes a multi-option group's own
-/// outer bounds, not each option's (confirmed at the source), so an
-/// option with company fell under this house floor. `choice` is built
-/// from `snora::control` per option now (one real Tab stop each),
-/// which restores the 44 px floor the same way `icon_primary`'s own
-/// explicit padding already gives it.
+/// `components::choice` options sit inside a `snora::design::radio_group`
+/// now (HANDOFF-066 follow-up §3), which is one focus stop with its own
+/// outer bounds -- an *option* is a pointer target, not a focus target
+/// (snora's own `MinTarget`/`min_target.rs` module doc), grown to the 44 px
+/// floor at layout, around its own content, split evenly above/below in
+/// height and only to the end in width. No `Candidate::Container`/
+/// `Focusable` wraps an option at that grown size (confirmed at the
+/// source: `mouse_area(MinTarget::new(row))` -- neither widget emits one of
+/// its own, both just forward into their child's `operate`), so this
+/// anchors the 44x44 square differently than `icon_primary`'s own
+/// `tightest_container_bounds` technique: at the option's own dot (the one
+/// real small `container` on the row, immediately left of the label,
+/// confirmed in `snora-widgets`' `form.rs`) for the box's exact left edge
+/// (width only grows to the end, so the dot's left edge *is* the grown
+/// box's left edge), and at the dot/label row's own vertical center for
+/// the box's height (growth is split evenly, so the grown box's vertical
+/// center is the row's own, whatever the row's natural height is).
+fn option_anchor(ui: &mut Simulator<Message>, label: &str) -> (f32, f32) {
+    use iced_test::selector::Candidate;
+    use std::sync::{Arc, Mutex};
+
+    let texts: Arc<Mutex<Vec<iced::Rectangle>>> = Arc::default();
+    let containers: Arc<Mutex<Vec<iced::Rectangle>>> = Arc::default();
+    let texts_sink = texts.clone();
+    let containers_sink = containers.clone();
+    let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+        match c {
+            Candidate::Text {
+                bounds, content, ..
+            } if content == label => {
+                texts_sink.lock().unwrap().push(bounds);
+            }
+            Candidate::Container { bounds, .. } => {
+                containers_sink.lock().unwrap().push(bounds);
+            }
+            _ => {}
+        }
+        None
+    });
+    let containers = containers.lock().unwrap();
+    let text = texts
+        .lock()
+        .unwrap()
+        .first()
+        .copied()
+        .unwrap_or_else(|| panic!("no text {label:?}"));
+    let dot = containers
+        .iter()
+        .filter(|c| {
+            c.y < text.y + text.height && c.y + c.height > text.y && c.x + c.width <= text.x + 0.5
+        })
+        .max_by(|a, b| a.x.total_cmp(&b.x))
+        .copied()
+        .unwrap_or_else(|| panic!("no dot container immediately left of the label {label:?}"));
+    let row_top = text.y.min(dot.y);
+    let row_bottom = (text.y + text.height).max(dot.y + dot.height);
+    (dot.x, (row_top + row_bottom) / 2.0)
+}
+
+/// Clicks the four corners of the 44x44 square the option's own hit area
+/// must at least cover, anchored at `option_anchor` (the box's real left
+/// edge and vertical center), and returns every message the clicks
+/// produced -- a corner landing outside the real (grown) hit area produces
+/// no message there, same contract as `messages_from_44_square_corners`.
+fn messages_from_44_square_at_option(
+    view: iced::Element<'_, Message>,
+    label: &str,
+) -> Vec<Message> {
+    let mut ui = Simulator::with_size(iced::Settings::default(), WINDOW, view);
+    let (left, v_center) = option_anchor(&mut ui, label);
+    let inset = 0.5;
+    for (dx, dy) in [
+        (inset, -(MIN / 2.0) + inset),
+        (MIN - inset, -(MIN / 2.0) + inset),
+        (inset, (MIN / 2.0) - inset),
+        (MIN - inset, (MIN / 2.0) - inset),
+    ] {
+        ui.point_at(iced::Point::new(left + dx, v_center + dy));
+        ui.simulate(iced_test::simulator::click());
+    }
+    ui.into_messages().collect()
+}
+
+/// `components::choice` (a Settings text-size option) -- the "Large"
+/// option, not the already-chosen "Default" one: a click on the option
+/// already selected now publishes nothing (snora's own radio_group rule,
+/// HANDOFF-066 follow-up §3), which would make every corner look like a
+/// miss regardless of the hit area's real size.
 #[test]
 fn a_choice_option_is_at_least_44_square() {
     let _guard = iced_test_guard();
     let mut state = AppState::default();
     state.update(&Message::SetTextScale(TextScale::Default));
-    let messages = messages_from_44_square_corners(
+    let messages = messages_from_44_square_at_option(
         crate::views::settings_view(&state),
-        tr(Locale::En, MessageKey::TextScaleDefault),
+        tr(Locale::En, MessageKey::TextScaleLarge),
     );
     assert_eq!(
         messages.len(),
         4,
-        "components::choice (the \"Default\" text-size option): not every corner \
-         of a 44x44 square around the label landed on the option, got {messages:?}"
+        "components::choice (the \"Large\" text-size option): not every corner \
+         of a 44x44 square around the option landed on it, got {messages:?}"
     );
     assert!(
-        messages.iter().all(|m| matches!(m, Message::AlreadyChosen)),
-        "the \"Default\" text-size option (already chosen) sent something other \
-         than AlreadyChosen: {messages:?}"
+        messages
+            .iter()
+            .all(|m| matches!(m, Message::SetTextScale(TextScale::Large))),
+        "the \"Large\" text-size option sent something other than \
+         SetTextScale(Large): {messages:?}"
     );
 }
 

@@ -937,9 +937,11 @@ fn fmt_size_picks_the_unit_that_fits() {
 #[test]
 fn layout_direction_is_plumbed_to_navigation() {
     // snora's app_side_bar and app_tab_bar accept a LayoutDirection param.
-    // This test verifies that LayoutDirection exists in scope (compile-time
-    // proof); the actual plumbing is in shell.rs, reviewed in the RTL audit.
-    let _dir: snora::LayoutDirection = snora::LayoutDirection::Ltr;
+    // This test verifies that `components::direction()` -- the one source
+    // every call site reads (HANDOFF-066 follow-up §1) -- returns that type
+    // in scope (compile-time proof); the actual plumbing is in shell.rs,
+    // reviewed in the RTL audit.
+    let _dir: snora::LayoutDirection = crate::components::direction();
     // If this compiles, the type is available; visual inspection of shell.rs
     // confirms it is passed to both navigation widgets.
 }

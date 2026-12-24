@@ -31,12 +31,13 @@ pub enum StartupFailureCause {
 pub enum StartupFailureMessage {
     /// Close, Escape: exit.
     Close,
-    /// The OS's own light/dark preference, reported once by the boot `Task`
-    /// (Review 316 §3). This screen has no stored theme setting to defer
-    /// to -- there is no `AppState`, and the settings file may itself be
-    /// what failed -- so it always follows the system, the same as the
-    /// main app's own default.
-    SystemThemeMode(iced::theme::Mode),
+    /// The OS's own color scheme and contrast preference, reported once by
+    /// the boot `Task` (Review 316 §3; HANDOFF-066 follow-up §4: scheme and
+    /// contrast, not scheme alone). This screen has no stored theme setting
+    /// to defer to -- there is no `AppState`, and the settings file may
+    /// itself be what failed -- so it always follows the system, the same
+    /// as the main app's own default.
+    SystemThemeMode(snora::system::SystemAppearance),
 }
 
 /// Everything the window renders. Tokens are passed in explicitly, since
@@ -56,8 +57,8 @@ impl StartupFailureScreen {
     /// the only sensible default, through the one place that turns a mode
     /// into a concrete theme ([`Theme::resolved`]), not a second,
     /// independent resolution rule.
-    pub fn resolve_theme(system_mode: iced::theme::Mode) -> Theme {
-        Theme::System.resolved(system_mode)
+    pub fn resolve_theme(system_appearance: snora::system::SystemAppearance) -> Theme {
+        Theme::System.resolved(system_appearance)
     }
 
     pub fn title(&self) -> String {
@@ -93,7 +94,8 @@ impl StartupFailureScreen {
                 .line_height(theme::body_lh(tokens)),
             snora::control(
                 text(tr(self.locale, MessageKey::StartupFailedClose))
-                    .size(theme::body_s(tokens, sc))
+                    .size(theme::body_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(StartupFailureMessage::Close)
             .style(components::filled(tokens)),

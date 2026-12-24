@@ -29,6 +29,9 @@ orbok-ui                    = { workspace = true }
 localcache                  = { workspace = true }
 
 iced                        = { workspace = true }
+# HANDOFF-066 follow-up §4: the `system-appearance` subscription lives here,
+# not in orbok-ui (RFC-027: orbok-ui does no platform I/O).
+snora                       = { workspace = true }
 rfd                         = { workspace = true }
 app-json-settings           = { workspace = true }
 starship-battery            = { workspace = true }

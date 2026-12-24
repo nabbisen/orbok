@@ -3366,6 +3366,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.0",
+ "snora",
  "starship-battery",
  "tempfile",
  "tokio",
@@ -4662,12 +4663,13 @@ dependencies = [
 
 [[package]]
 name = "snora"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e37d48460eef3b65a8be9506488644b0165deecfab76a6f9d03e2788fa4ebf5"
+checksum = "992eff7c0ac5b1626d967e868912e33f37e9a437dcd44372bbf73e3a534abd86"
 dependencies = [
  "iced",
  "iced_runtime",
+ "mundy",
  "snora-core",
  "snora-design",
  "snora-interaction",
@@ -4677,24 +4679,24 @@ dependencies = [
 
 [[package]]
 name = "snora-core"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50576e558879d85e5567c12e3082b1065816431b889c82ee9b6922dadb36527a"
+checksum = "6f367eb43e2cf45ffa4f1cc0f45629c7a2f17ed0e03aac275ecbd1a5e1bca094"
 dependencies = [
  "lucide-icons",
 ]
 
 [[package]]
 name = "snora-design"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8bade6d2000bb5ee1dfdc5a31a7f25d29ba92d310019674964336c82a770750"
+checksum = "615317278cb4afc669f6cfb5cf4d69b4fcdf2f5541688933facd98067dcdde1c"
 
 [[package]]
 name = "snora-interaction"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02836ebe896de86d1f0e784e94125cc1ed977efdebcf972940fb57bf51b425f8"
+checksum = "505ee5abaf259cbf1fc7cbcec0b00a5ad176e66654c64d9a9dc2d7bd9e5e8a06"
 dependencies = [
  "iced",
  "iced_core",
@@ -4703,9 +4705,9 @@ dependencies = [
 
 [[package]]
 name = "snora-style"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f2fdfee60e7cc2027fb8d1975d5a8fb48894c293f7f4862d3cf31d864ded2fd"
+checksum = "6d24b7a7e6543e0a53167e6cd544c4805c5f67bd19641817f9bab427b71afb8f"
 dependencies = [
  "iced",
  "snora-design",
@@ -4713,11 +4715,12 @@ dependencies = [
 
 [[package]]
 name = "snora-widgets"
-version = "0.69.0"
+version = "0.74.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eea32bf86db9575ce7af1578ae2c6eda86cf720325bfccda78d1974c14dc91f2"
+checksum = "518ecf98d1ff4f1ba0c5bbdc6ddc39de40ffb1c923078a27094d7e88d4164e4d"
 dependencies = [
  "iced",
+ "iced_core",
  "lucide-icons",
  "snora-core",
  "snora-design",

@@ -111,18 +111,40 @@ impl Theme {
     }
 
     /// The concrete theme this resolves to right now (Task 138, RFC-032
-    /// §5.5). Every variant but `System` ignores `system_mode` and returns
-    /// itself unchanged -- a concrete theme never reacts to the OS. `System`
-    /// resolves to [`Theme::from_env`]'s override when one is set (unchanged
-    /// behaviour, still an explicit override for tests and diagnostics), else
-    /// to `system_mode`: `Dark` → [`Theme::Dark`], `Light` or `None` (no
-    /// preference reported) → [`Theme::Light`] -- one documented fallback,
-    /// here, not duplicated at each caller.
-    pub fn resolved(self, system_mode: iced::theme::Mode) -> Theme {
+    /// §5.5; HANDOFF-066 follow-up §4: now resolves high contrast too, via
+    /// snora's `system-appearance`). Every variant but `System` ignores
+    /// `appearance` and returns itself unchanged -- a concrete theme never
+    /// reacts to the OS, and a theme the person chose by hand is never
+    /// overridden; only `System` follows. `System` resolves to
+    /// [`Theme::from_env`]'s override when one is set (unchanged behaviour,
+    /// still an explicit override for tests and diagnostics), else to what
+    /// the system reports:
+    ///
+    /// | the system says | resolves to |
+    /// |---|---|
+    /// | light | [`Theme::Light`] |
+    /// | dark | [`Theme::Dark`] |
+    /// | light + more contrast | [`Theme::HighContrastLight`] |
+    /// | dark + more contrast | [`Theme::HighContrastDark`] |
+    /// | nothing yet | [`Theme::Light`] (today's default, unchanged) |
+    ///
+    /// "Follow system never lowers contrast" is
+    /// `SystemAppearance::resolve`'s own rule: this starts from a `Light`,
+    /// `Standard`-contrast default, so a request for more contrast can only
+    /// raise it to [`snora::design::ContrastLevel::High`], never leave it
+    /// short of it.
+    pub fn resolved(self, appearance: snora::system::SystemAppearance) -> Theme {
+        use snora::design::{Appearance, ContrastLevel, Scheme};
         match self {
-            Theme::System => Theme::from_env().unwrap_or(match system_mode {
-                iced::theme::Mode::Dark => Theme::Dark,
-                iced::theme::Mode::Light | iced::theme::Mode::None => Theme::Light,
+            Theme::System => Theme::from_env().unwrap_or_else(|| {
+                let resolved =
+                    appearance.resolve(Appearance::new(Scheme::Light, ContrastLevel::Standard));
+                match (resolved.scheme, resolved.contrast == ContrastLevel::High) {
+                    (Scheme::Light, true) => Theme::HighContrastLight,
+                    (Scheme::Dark, true) => Theme::HighContrastDark,
+                    (Scheme::Light, false) => Theme::Light,
+                    (Scheme::Dark, false) => Theme::Dark,
+                }
             }),
             concrete => concrete,
         }

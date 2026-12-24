@@ -183,15 +183,17 @@ pub fn load_initial_state_with<P: RuntimePathProbe + ?Sized>(
 
     let projection = crate::model_flow::project_startup(outcome, resolved_model.provenance);
 
-    // Theme priority (RFC-032, Task 138): stored intent is kept as-is;
-    // `System` is resolved here to a concrete preset for this first frame's
-    // token construction, via `Theme::resolved`'s own fallback order
-    // (`ORBOK_THEME` override, then the system mode). `Mode::None` because
-    // the real OS mode is not known synchronously at this point -- the
-    // `orbok` binary's boot `Task` (`iced::system::theme()`) answers shortly
-    // after, through `Message::SystemThemeMode`, and resolves it for real.
+    // Theme priority (RFC-032, Task 138; HANDOFF-066 follow-up §4): stored
+    // intent is kept as-is; `System` is resolved here to a concrete preset
+    // for this first frame's token construction, via `Theme::resolved`'s
+    // own fallback order (`ORBOK_THEME` override, then the system
+    // preference). The system's default (no preference on either axis)
+    // because the real preference is not known synchronously at this point
+    // -- the `orbok` binary's `snora::system::appearance_changes()`
+    // subscription answers shortly after, through
+    // `Message::SystemThemeMode`, and resolves it for real.
     let stored_theme = Theme::parse(&settings.theme).unwrap_or_default();
-    let resolved_theme = stored_theme.resolved(iced::theme::Mode::None);
+    let resolved_theme = stored_theme.resolved(snora::system::SystemAppearance::default());
 
     let health = get_health(&catalog);
     // Task 075 (Review 253 §2.3): an unreadable folder list is a startup

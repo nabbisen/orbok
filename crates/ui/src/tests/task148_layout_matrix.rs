@@ -131,13 +131,31 @@ enum Target {
     Switch(&'static str),
     /// A `snora::control` found by its own visible text -- measured as
     /// the smallest `Candidate::Focusable` that contains the text, not
-    /// the bare text's own bounds. Added for Review 328 §3.2: a
-    /// `components::choice` option reaches its 44 px floor through the
-    /// *control's* own padding, same as `icon_primary`
-    /// (`task140_controls_are_at_least_44_square.rs`'s own "tightest
-    /// wrapping container" technique) -- `Target::Text`'s `min` would
-    /// measure the label alone and wrongly fail every real choice
-    /// option, which is exactly what this variant exists to avoid.
+    /// the bare text's own bounds. Added for Review 328 §3.2, back when
+    /// every `components::choice` option was its own `snora::control`.
+    ///
+    /// **Not used for a choice option since HANDOFF-066 follow-up §3**:
+    /// an option now sits in a `snora::design::radio_group`, where the
+    /// *group* -- not the option -- is the one `Candidate::Focusable`
+    /// (an option is "a pointer target and not a focus target", snora's
+    /// own `min_target.rs` module doc), so this variant would measure
+    /// the whole group's bounds, not the option's -- a false pass, not
+    /// a crash, since the group still contains the text. The group's
+    /// own `.id(..)` with `Target::Switch`'s technique has the same
+    /// problem one level up (one id covers every option).
+    ///
+    /// An option's own grown hit area is not on any `Candidate` at all
+    /// (confirmed at the source: neither `MinTarget` nor the
+    /// `mouse_area` wrapping it register one of their own grown bounds
+    /// -- both just forward into their child's `operate`), so measuring
+    /// it needs an actual click, not a bounds lookup. That lives in
+    /// `task140_controls_are_at_least_44_square.rs`'s own
+    /// `option_anchor` + corner-click technique, run once per control
+    /// kind rather than across this file's whole locale x scale x
+    /// window matrix -- kept here, unused by a choice option today, for
+    /// a future *bare* `snora::control` this matrix might still need to
+    /// measure by its text.
+    #[allow(dead_code)]
     Control(String),
 }
 
@@ -183,6 +201,7 @@ fn switch_min(name: &'static str, w: f32, h: f32) -> Expect {
     }
 }
 
+#[allow(dead_code)]
 fn control_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Control(text.into()),
@@ -492,15 +511,11 @@ fn the_search_page_with_a_result_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SearchButton)));
-            // Task 140 §3, re-asserted after Review 328 §3.2: every
-            // choice option is its own `snora::control`, at least 44 px
-            // on its own, not a `radio_group` option sharing a group's
-            // outer minimum (Review 328 §3.1).
-            expect.push(if scale == TextScale::Default {
-                control_min(tr(locale, MessageKey::SearchModeAuto), 44.0, 44.0)
-            } else {
-                label(tr(locale, MessageKey::SearchModeAuto))
-            });
+            // The 44 px floor on this choice option is Task 140's own job
+            // now (`Target::Control`'s own doc comment explains why this
+            // matrix cannot measure it, since HANDOFF-066 follow-up §3) --
+            // presence and clipping, like every other label here.
+            expect.push(label(tr(locale, MessageKey::SearchModeAuto)));
             expect.push(label("Quarterly report"));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
@@ -556,15 +571,12 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
             // "Documents" here is the folder chip (`removable_chip`,
-            // Task 121's own 24 px floor, not this one) -- only the
-            // scope choice beside it is a `components::choice` option
-            // (Task 140 §3, re-asserted after Review 328 §3.2).
+            // Task 121's own 24 px floor, not this one); the scope
+            // choice beside it is a `components::choice` option -- its
+            // own 44 px floor is Task 140's job, not this matrix's (see
+            // `Target::Control`'s own doc comment).
             expect.push(label("Documents"));
-            expect.push(if scale == TextScale::Default {
-                control_min(tr(locale, MessageKey::SearchScopeOnly), 44.0, 44.0)
-            } else {
-                label(tr(locale, MessageKey::SearchScopeOnly))
-            });
+            expect.push(label(tr(locale, MessageKey::SearchScopeOnly)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
@@ -636,14 +648,10 @@ fn the_search_page_with_two_folders_and_no_location_matrix() {
             expect.extend(sidebar_group_labels(locale));
             // Both are `components::choice` options here (no location
             // selected yet, so the existing-folders choice renders, not
-            // the chip) -- Task 140 §3, re-asserted after Review 328 §3.2.
-            if scale == TextScale::Default {
-                expect.push(control_min("Documents", 44.0, 44.0));
-                expect.push(control_min("Projects", 44.0, 44.0));
-            } else {
-                expect.push(label("Documents"));
-                expect.push(label("Projects"));
-            }
+            // the chip); their own 44 px floor is Task 140's job, not
+            // this matrix's (see `Target::Control`'s own doc comment).
+            expect.push(label("Documents"));
+            expect.push(label("Projects"));
             expect.push(label(tr(locale, MessageKey::SearchFolderNotChosen)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
@@ -692,12 +700,9 @@ fn the_folders_page_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Sources);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SourcesAddFolder)));
-            // Task 140 §3, re-asserted after Review 328 §3.2.
-            expect.push(if scale == TextScale::Default {
-                control_min(tr(locale, MessageKey::SearchScopeSubfolders), 44.0, 44.0)
-            } else {
-                label(tr(locale, MessageKey::SearchScopeSubfolders))
-            });
+            // This choice option's own 44 px floor is Task 140's job, not
+            // this matrix's (see `Target::Control`'s own doc comment).
+            expect.push(label(tr(locale, MessageKey::SearchScopeSubfolders)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
                 assert_matrix(
@@ -732,15 +737,10 @@ fn the_settings_page_matrix() {
             let app = settings_app(locale, scale);
             let mut expect = tab_bar_labels(locale, ViewId::Settings);
             expect.extend(sidebar_group_labels(locale));
-            // Task 140 §3, re-asserted after Review 328 §3.2: every
-            // `components::choice` option, at Default.
-            let choice_label = |key: MessageKey| {
-                if scale == TextScale::Default {
-                    control_min(tr(locale, key), 44.0, 44.0)
-                } else {
-                    label(tr(locale, key))
-                }
-            };
+            // Every `components::choice` option's own 44 px floor is Task
+            // 140's job, not this matrix's (see `Target::Control`'s own
+            // doc comment) -- presence and clipping only, here.
+            let choice_label = |key: MessageKey| label(tr(locale, key));
             expect.extend(
                 crate::theme::Theme::ALL
                     .iter()

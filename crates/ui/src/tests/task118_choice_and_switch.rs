@@ -1,18 +1,17 @@
 //! Task 118: a choice shows what is chosen, and an on/off setting is a switch.
 //! Two standards (`components.rs`, "How a setting is shown"). Each place that
-//! shows a choice is checked the same way: the chosen option is marked and its
-//! press does nothing (`AlreadyChosen`), every other available option sends its
-//! own message -- so no option is drawn disabled because it is current.
+//! shows a choice is checked the same way: the chosen option is marked
+//! selected and its press publishes nothing, every other available option
+//! sends its own message -- so no option is drawn disabled because it is
+//! current.
 //!
-//! Task 151 §2.1/§2.2 briefly moved most choices to `snora::radio_group`,
-//! whose own rule is that pressing the selected option publishes nothing
-//! at all, not `AlreadyChosen`. Review 328 §3.1 rejected `radio_group`
-//! here (it cannot keep every option at the house 44 px floor once a
-//! choice has company, nor disable a single option without disabling
-//! the whole group); `choice` is back to one `snora::control` per
-//! option, and every choice -- search mode included -- sends
-//! `AlreadyChosen` for its own chosen option again, the same as before
-//! Task 151.
+//! HANDOFF-066 follow-up §3: `choice` is a `snora::design::radio_group` now
+//! (Review 328's earlier rejection of `radio_group` here is resolved --
+//! snora 0.74 grows each option to the 44 px floor on its own, and 0.71's
+//! `disabled_options` disables one option without disabling the whole
+//! group). Pressing the chosen option publishes nothing at all now --
+//! there is no more `Message::AlreadyChosen` to send, so every assertion
+//! that used to check for it now checks for an empty message list instead.
 
 use crate::components::{ChoiceOption, choice, switch};
 use crate::i18n::{Locale, MessageKey, tr};
@@ -50,13 +49,17 @@ fn toggle(view: iced::Element<'_, Message>, name: &'static str, at: f32) -> Vec<
     ui.into_messages().collect()
 }
 
-fn is_already_chosen(messages: &[Message]) -> bool {
-    matches!(messages, [Message::AlreadyChosen])
+fn nothing_sent(messages: &[Message]) -> bool {
+    messages.is_empty()
 }
 
-/// The component: the chosen option carries a check icon to its left, is
-/// pressable, and does nothing; the others send their own message; an
-/// unavailable one sends nothing.
+/// The component: the chosen option is pressable and publishes nothing; the
+/// others send their own message; an unavailable one sends nothing either --
+/// the same observable behaviour from the outside, whether an option sends
+/// nothing because it is already chosen or because it cannot be chosen.
+/// (Which of the two a given option is stays visible without colour alone,
+/// RFC-035 -- snora's own rendering of a radio group's selected/disabled
+/// dot, not something this crate draws or tests itself.)
 #[test]
 fn a_choice_marks_the_chosen_option_and_keeps_the_rest_enabled() {
     let _guard = iced_test_guard();
@@ -64,67 +67,26 @@ fn a_choice_marks_the_chosen_option_and_keeps_the_rest_enabled() {
     let build = || {
         choice(
             &tokens,
-            iced::Pixels(14.0),
+            "test-choice",
             vec![
-                ChoiceOption {
-                    label: "One".into(),
-                    chosen: true,
-                    available: true,
-                    on_press: Message::SetTheme(Theme::Light),
-                },
-                ChoiceOption {
-                    label: "Two".into(),
-                    chosen: false,
-                    available: true,
-                    on_press: Message::SetTheme(Theme::Dark),
-                },
-                ChoiceOption {
-                    label: "Three".into(),
-                    chosen: false,
-                    available: false,
-                    on_press: Message::SetTheme(Theme::System),
-                },
+                ChoiceOption::new(Theme::Light, "One"),
+                ChoiceOption::new(Theme::Dark, "Two"),
+                ChoiceOption::new(Theme::System, "Three"),
             ],
+            Some(Theme::Light),
+            vec![Theme::System],
+            Message::SetTheme,
         )
     };
-    assert!(is_already_chosen(&click(build(), "One")));
+    assert!(nothing_sent(&click(build(), "One")), "already chosen");
     assert!(matches!(
         click(build(), "Two").as_slice(),
         [Message::SetTheme(Theme::Dark)]
     ));
     assert!(
-        click(build(), "Three").is_empty(),
+        nothing_sent(&click(build(), "Three")),
         "unavailable sends nothing"
     );
-
-    // The check icon sits to the left of the chosen label, on the same line.
-    let glyph = char::from(snora::lucide::Check).to_string();
-    let mut ui = simulator(build());
-    let check = ui
-        .find(glyph.as_str())
-        .expect("the chosen option has a check")
-        .bounds();
-    let label = ui.find("One").unwrap().bounds();
-    assert!(
-        check.x + check.width <= label.x + 0.5,
-        "{check:?} vs {label:?}"
-    );
-    assert!(
-        (check.y + check.height / 2.0 - (label.y + label.height / 2.0)).abs() < 4.0,
-        "same line: {check:?} vs {label:?}"
-    );
-    // Nothing else is marked: with the chosen option removed there is no check.
-    let none = choice(
-        &tokens,
-        iced::Pixels(14.0),
-        vec![ChoiceOption {
-            label: "Two".into(),
-            chosen: false,
-            available: true,
-            on_press: Message::AlreadyChosen,
-        }],
-    );
-    assert!(simulator(none).find(glyph.as_str()).is_err());
 }
 
 /// Settings: language, theme, text size.
@@ -145,7 +107,7 @@ fn settings_choices_show_what_is_chosen() {
             Locale::En
         };
         // Language: the current one is marked, the other switches.
-        assert!(is_already_chosen(&click(
+        assert!(nothing_sent(&click(
             views::settings_view(&state),
             locale.display_name()
         )));
@@ -157,7 +119,7 @@ fn settings_choices_show_what_is_chosen() {
         let dark = tr(locale, Theme::Dark.label_key());
         let light = tr(locale, Theme::Light.label_key());
         assert!(
-            is_already_chosen(&click(views::settings_view(&state), dark)),
+            nothing_sent(&click(views::settings_view(&state), dark)),
             "{locale:?}"
         );
         assert!(matches!(
@@ -167,10 +129,7 @@ fn settings_choices_show_what_is_chosen() {
         // Text size.
         let larger = tr(locale, TextScale::Larger.label_key());
         let normal = tr(locale, TextScale::Default.label_key());
-        assert!(is_already_chosen(&click(
-            views::settings_view(&state),
-            larger
-        )));
+        assert!(nothing_sent(&click(views::settings_view(&state), larger)));
         assert!(matches!(
             click(views::settings_view(&state), normal).as_slice(),
             [Message::SetTextScale(TextScale::Default)]
@@ -200,7 +159,7 @@ fn the_search_mode_shows_the_current_mode() {
         let meaning = tr(locale, MessageKey::SearchModeConceptual);
         let with_model = search_state(locale, SearchMode::Exact, SearchCapability::Hybrid);
         assert!(
-            is_already_chosen(&click(views::search_view(&with_model), exact)),
+            nothing_sent(&click(views::search_view(&with_model), exact)),
             "{locale:?}"
         );
         assert!(matches!(
@@ -212,10 +171,7 @@ fn the_search_mode_shows_the_current_mode() {
             [Message::SetSearchMode(SearchMode::Conceptual)]
         ));
         let without = search_state(locale, SearchMode::Auto, SearchCapability::KeywordOnly);
-        assert!(is_already_chosen(&click(
-            views::search_view(&without),
-            auto
-        )));
+        assert!(nothing_sent(&click(views::search_view(&without), auto)));
         assert!(
             click(views::search_view(&without), meaning).is_empty(),
             "the one unavailable option"
@@ -263,7 +219,7 @@ fn the_folder_card_shows_both_choices_with_the_current_one_chosen() {
                 (only, subfolders)
             };
             assert!(
-                is_already_chosen(&click(views::sources_view(&state), current)),
+                nothing_sent(&click(views::sources_view(&state), current)),
                 "{locale:?} covers={covers}: the current choice is chosen"
             );
             let sent = click(views::sources_view(&state), other);
@@ -295,7 +251,7 @@ fn the_search_row_shows_both_scopes_with_the_current_one_chosen() {
             SearchLocation::remembered(SourceId::from_string("s1".to_string()), "Docs")
                 .with_scope(SearchFolderScope::FolderOnly),
         );
-        assert!(is_already_chosen(&click(views::search_view(&state), only)));
+        assert!(nothing_sent(&click(views::search_view(&state), only)));
         assert!(matches!(
             click(views::search_view(&state), subfolders).as_slice(),
             [Message::SearchScopeChanged(
@@ -306,7 +262,7 @@ fn the_search_row_shows_both_scopes_with_the_current_one_chosen() {
         // A folder set to "this folder only": one option, chosen, no other.
         state.sources = vec![card(false)];
         state.update(&Message::SourceCardsRefreshed(vec![card(false)]));
-        assert!(is_already_chosen(&click(views::search_view(&state), only)));
+        assert!(nothing_sent(&click(views::search_view(&state), only)));
         assert!(
             simulator(views::search_view(&state))
                 .find(subfolders)

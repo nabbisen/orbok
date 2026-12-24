@@ -58,6 +58,14 @@ ignore = [
     #       letter about this release names the same two IDs and accepts
     #       the same three advisories for the same reason:
     #       `.git-exclude/upstream/snora/receive/0.53.0/snora-0.53.0-guarantee-correction-and-advisories-2026-10-20.md`.
+    #       **Second reader, same chain, added HANDOFF-066 follow-up §4:**
+    #       snora's opt-in `system-appearance` feature (crates/app's
+    #       `snora::system::appearance_changes()`, which also reads the
+    #       desktop's contrast preference) brings "the same D-Bus crates
+    #       (zbus, through mundy) that iced's own `linux-theme-detection`
+    #       brings" (snora's own `system.rs` module doc, 0.72) -- not a
+    #       third independent path, the same `mundy` → `zbus` 5 edge with a
+    #       second caller.
     #
     #    Not a known vulnerability -- a maintenance-status warning for a
     #    proc-macro/encoding helper, on both paths.

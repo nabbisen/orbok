@@ -250,17 +250,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     iced::application(
         move || {
-            // Task 138: the OS's own light/dark mode is not known
-            // synchronously at boot (bootstrap/startup.rs's own
-            // construction already resolved `System` to a best-effort
-            // placeholder for this first frame) -- this one-shot `Task`
-            // answers for real shortly after, through
+            // Task 138 (HANDOFF-066 follow-up §4): the OS's own color
+            // scheme and contrast preference are not known synchronously at
+            // boot (bootstrap/startup.rs's own construction already
+            // resolved `System` to a best-effort placeholder for this
+            // first frame) -- `snora::system::appearance_changes()`, in the
+            // subscription below, gives its current value as its first
+            // item (snora's own documented behaviour), through
             // `Message::SystemThemeMode`, which re-resolves `tokens` if the
-            // stored setting is `System`. `iced::system::theme_changes()`,
-            // in the subscription below, keeps it answering while orbok runs.
+            // stored setting is `System`, then keeps it answering while
+            // orbok runs. No separate boot `Task` is needed.
             let app = OrbokApp::with_state(state.clone());
-            let detect_system_theme = iced::system::theme().map(Message::SystemThemeMode);
-            (app, detect_system_theme)
+            (app, iced::Task::none())
         },
         move |app: &mut OrbokApp, message: Message| -> iced::Task<Message> {
             router::route(app, message, &deps)
@@ -286,9 +287,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 resource_signals: resource_signals.clone(),
                 resource_signal_tx: battery_resource_signal_tx.clone(),
             }),
-            // Task 138: keeps "Follow system" following while orbok runs,
-            // not only at boot.
-            iced::system::theme_changes().map(Message::SystemThemeMode),
+            // Task 138 (HANDOFF-066 follow-up §4): the current preference
+            // at once, then keeps "Follow system" following while orbok
+            // runs. Reads the system once, as snora's own doc says to --
+            // not also `iced::system::theme`/`theme_changes`.
+            snora::system::appearance_changes().map(Message::SystemThemeMode),
             iced::keyboard::listen()
                 .with(ctx)
                 .filter_map(|(ctx, event)| {
@@ -413,11 +416,12 @@ fn show_startup_failure(failed: FailedStartup) -> ! {
         .or_else(orbok_ui::i18n::Locale::from_env)
         .unwrap_or_default();
     // Task 138 follow-up (Review 316 §3): resolved the same way as the main
-    // app's own "Follow system" -- `Mode::None` for this first frame, since
-    // the real OS mode is not known synchronously; the boot `Task` below
-    // answers for real shortly after, through `SystemThemeMode`, so the two
-    // windows cannot disagree on what "Follow system" means.
-    let theme = StartupFailureScreen::resolve_theme(iced::theme::Mode::None);
+    // app's own "Follow system" -- the system's default (no preference on
+    // either axis) for this first frame, since the real preference is not
+    // known synchronously; the boot `Task` below answers for real shortly
+    // after, through `SystemThemeMode`, so the two windows cannot disagree
+    // on what "Follow system" means.
+    let theme = StartupFailureScreen::resolve_theme(snora::system::SystemAppearance::default());
     let screen = StartupFailureScreen {
         cause: failed.failure.cause(),
         locale,
@@ -425,15 +429,11 @@ fn show_startup_failure(failed: FailedStartup) -> ! {
         tokens: theme.tokens(),
     };
     let shown = iced::application(
-        move || {
-            let detect_system_theme =
-                iced::system::theme().map(StartupFailureMessage::SystemThemeMode);
-            (screen.clone(), detect_system_theme)
-        },
+        move || (screen.clone(), iced::Task::none()),
         |screen: &mut StartupFailureScreen, message: StartupFailureMessage| match message {
             StartupFailureMessage::Close => iced::exit(),
-            StartupFailureMessage::SystemThemeMode(mode) => {
-                screen.theme = StartupFailureScreen::resolve_theme(mode);
+            StartupFailureMessage::SystemThemeMode(appearance) => {
+                screen.theme = StartupFailureScreen::resolve_theme(appearance);
                 screen.tokens = screen.theme.tokens();
                 iced::Task::none()
             }
@@ -446,10 +446,13 @@ fn show_startup_failure(failed: FailedStartup) -> ! {
     .window(window_settings())
     .window_size((560.0, 260.0))
     .subscription(|_: &StartupFailureScreen| {
-        iced::keyboard::listen().filter_map(|event| match event {
-            iced::keyboard::Event::KeyPressed { key, .. } => startup_failure_key(&key),
-            _ => None,
-        })
+        iced::Subscription::batch([
+            snora::system::appearance_changes().map(StartupFailureMessage::SystemThemeMode),
+            iced::keyboard::listen().filter_map(|event| match event {
+                iced::keyboard::Event::KeyPressed { key, .. } => startup_failure_key(&key),
+                _ => None,
+            }),
+        ])
     })
     .run();
     if let Err(error) = shown {

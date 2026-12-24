@@ -100,20 +100,36 @@ fn close_and_escape_both_exit() {
 /// system, through `Theme::resolved`, not a second, independent rule. Red
 /// first against the pre-fix code, which ignored the mode entirely
 /// (`Theme::from_env().unwrap_or(Theme::Light)`).
+///
+/// HANDOFF-066 follow-up §4: the system's appearance is a scheme and a
+/// contrast preference now, via `snora::system::SystemAppearance` --
+/// extended to cover a reported request for more contrast too.
 #[test]
-fn the_theme_follows_the_system_mode() {
+fn the_theme_follows_the_system_appearance() {
+    use snora::design::Scheme;
+    use snora::system::{SystemAppearance, SystemContrast};
+
     assert_eq!(
-        StartupFailureScreen::resolve_theme(iced::theme::Mode::Dark),
+        StartupFailureScreen::resolve_theme(SystemAppearance::default().with_scheme(Scheme::Dark)),
         Theme::Dark,
-        "a reported dark mode must resolve to the dark theme"
+        "a reported dark scheme must resolve to the dark theme"
     );
     assert_eq!(
-        StartupFailureScreen::resolve_theme(iced::theme::Mode::Light),
+        StartupFailureScreen::resolve_theme(SystemAppearance::default().with_scheme(Scheme::Light)),
         Theme::Light
     );
     assert_eq!(
-        StartupFailureScreen::resolve_theme(iced::theme::Mode::None),
+        StartupFailureScreen::resolve_theme(SystemAppearance::default()),
         Theme::Light,
         "no preference reported must resolve to Light, the one documented fallback"
+    );
+    assert_eq!(
+        StartupFailureScreen::resolve_theme(
+            SystemAppearance::default()
+                .with_scheme(Scheme::Dark)
+                .with_contrast(SystemContrast::More)
+        ),
+        Theme::HighContrastDark,
+        "a reported dark scheme with a request for more contrast must resolve to HighContrastDark"
     );
 }

@@ -35,6 +35,16 @@ use snora::design::style::color::to_iced_color;
 use snora::design::{Tokens, Tone, card, progress};
 use snora::lucide;
 
+// ── Writing direction (HANDOFF-066 follow-up §1) ──────────────────────────
+
+/// orbok's writing direction, for every call that now takes one. The one
+/// place that answer lives: orbok has no right-to-left locale today, so it
+/// is always [`snora::LayoutDirection::Ltr`]. Adding a right-to-left locale
+/// later changes this one line, not every call site.
+pub fn direction() -> snora::LayoutDirection {
+    snora::LayoutDirection::Ltr
+}
+
 // ── Rows (Task 072) ───────────────────────────────────────────────────────
 
 /// A horizontal row whose children share a centre line. iced aligns a row's
@@ -71,13 +81,13 @@ pub(crate) use hrow;
 // set:
 //
 // 1. **A choice** (one of several: language, theme, text size, search mode,
-//    folder coverage, search scope) is [`choice`]. Every option is a visible,
-//    pressable button. The **chosen** one is filled and carries a check icon, so
-//    the state never rests on colour alone (RFC-035); the others are outlined;
-//    pressing the chosen one does nothing (`Message::AlreadyChosen`) and it never
-//    looks disabled. The disabled look is used for one thing only: an option that
-//    is not available (search by meaning without a model), and the reason stays
-//    beside it. A choice wraps as whole options (Task 106).
+//    folder coverage, search scope) is [`choice`]: a `snora::design::radio_group`,
+//    one Tab stop, arrow keys moving between options. The **chosen** one is
+//    marked selected, so the state never rests on colour alone (RFC-035);
+//    pressing it again publishes nothing, snora's own rule. The disabled
+//    look is used for one thing only: an option that is not available
+//    (search by meaning without a model), and the reason stays beside it
+//    (HANDOFF-066 follow-up §3). A choice wraps as whole options (Task 106).
 // 2. **An on/off setting** is [`switch`]: iced's `toggler` with its label part of
 //    the same widget, so a wrap never separates the label from the switch. The
 //    position of the switch is the state; there is no "On"/"Off" button.
@@ -124,91 +134,90 @@ pub fn destructive(
     move |_theme, status| btn_style::danger(&t, status)
 }
 
-/// One option of a [`choice`].
-pub struct ChoiceOption {
-    pub label: String,
-    pub chosen: bool,
-    /// `false` draws the disabled look and sends nothing.
-    pub available: bool,
-    /// Pressed when the option is available and not already chosen.
-    pub on_press: Message,
+/// One option of a [`choice`]: its value, and its label translated for the
+/// current locale.
+///
+/// `Display` is the label snora draws (`radio_group`'s own rule: "the label
+/// of each is `to_string()`"). `PartialEq` compares the value alone, never
+/// the translated text -- two options that happen to translate to the same
+/// text in some locale never become the same option.
+#[derive(Clone)]
+pub struct ChoiceOption<T> {
+    value: T,
+    label: String,
 }
 
-/// The one way to show a choice of several (see the block above).
-///
-/// Task 151 §2.1/§2.2 first tried `snora::radio_group` here; Review 328
-/// §3.1 rejected it, for two confirmed-at-the-source reasons that both
-/// apply to real orbok choices, not a hypothetical: `radio_group` wraps
-/// its whole group in one `skin.control`, so its 44 px minimum governs
-/// the group's own outer bounds, not each option's (each option is a
-/// bare `mouse_area` with none of its own); and `disabled()` is
-/// group-wide only, so a single option (Settings/Search's search-mode
-/// row: Conceptual alone, without a model) cannot be disabled while the
-/// rest of its own group stays live. Both are reported to snora
-/// (`.git-exclude/upstream/snora/send/draft/orbok-snora-request-0.67.0-radio-group-options-2026-11-30.md`).
-///
-/// Built instead the way `icon_primary` already is: one `snora::control`
-/// per option, each its own Tab stop, Enter/Space chooses it, and
-/// `snora::control`'s own built-in minimum (`tokens.targets.min`) plus
-/// this function's own padding keeps every option at least 44 × 44 --
-/// one implementation, not a render-time switch between two, search mode
-/// included. Arrow-key movement between options, `radio_group`'s one
-/// advantage, is given up: Tab, Shift+Tab, Enter and Space reaching and
-/// choosing every option is what "reachable by keyboard" requires, and
-/// this is the only shape that gets there given `radio_group`'s two
-/// gaps above.
-pub fn choice<'a>(
-    tokens: &Tokens,
-    size: iced::Pixels,
-    options: Vec<ChoiceOption>,
-) -> Element<'a, Message> {
-    let mut row = hrow![].spacing(tokens.spacing.xs);
-    for option in options {
-        let t = tokens.clone();
-        let chosen = option.chosen;
-        // no-wrap: the inside of one option's control, not a row of controls
-        let mut content = hrow![].spacing(tokens.spacing.xs);
-        if chosen {
-            content = content.push(icon_text(char::from(lucide::Check), size.0));
+impl<T> ChoiceOption<T> {
+    pub fn new(value: T, label: impl Into<String>) -> Self {
+        Self {
+            value,
+            label: label.into(),
         }
-        content = content.push(text(option.label).size(size));
-        // Task 140 §3: vertical padding grown from `xs` to `lg` so a
-        // choice option reaches the house 44 px minimum at Default --
-        // the same reasoning as `control_padding`'s own comment.
-        // Horizontal padding grown from `md` to `xl` (Review 328 §3.2's
-        // own matrix finding, widened again after CI): a single-character
-        // Japanese label ("大", Large) measured 40 px wide at `md` on
-        // this machine's own font rendering, under the floor -- `lg`
-        // (matching `control_padding` itself) closed it locally but
-        // still measured only 42.656 px on CI's own ubuntu-latest font
-        // stack (confirmed from the run's own log: a genuinely different,
-        // narrower rendering of the same glyph than this machine's own
-        // font, not a flaky number -- font rendering is deterministic
-        // for a given OS image's installed fonts). `xl` adds
-        // 48 px of padding alone, clearing 44 even if the glyph itself
-        // rendered at 0 width -- robust to font-stack variance across
-        // every platform this gate actually runs on, not just the one
-        // it was last measured on. Costs English's longer labels
-        // nothing real (already well over 44 at `md`).
-        let mut b = snora::control(content)
-            .padding(Padding::from([tokens.spacing.lg, tokens.spacing.xl]))
-            .style(move |_theme, status| {
-                if chosen {
-                    btn_style::primary(&t, status)
-                } else {
-                    btn_style::secondary(&t, status)
-                }
-            });
-        if option.available {
-            b = b.on_press(if chosen {
-                Message::AlreadyChosen
-            } else {
-                option.on_press
-            });
-        }
-        row = row.push(b);
     }
-    row.wrap().into()
+}
+
+impl<T: PartialEq> PartialEq for ChoiceOption<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
+    }
+}
+
+impl<T> std::fmt::Display for ChoiceOption<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
+/// The one way to show a choice of several (see the block above): a
+/// `snora::design::radio_group` -- one Tab stop, the arrow keys reaching
+/// every option that can be chosen and skipping the rest, both directions,
+/// wrapping at the ends.
+///
+/// `id` names the group, so `focus(id)` reaches it and a test can find it
+/// by name (Task 151's keyboard matrix does). `unavailable` lists the
+/// values, not yet options, that cannot be chosen (Settings/Search's
+/// search-mode row: Conceptual alone, without a model) -- `radio_group`'s
+/// own `disabled_options`; say why in text after the group (its own
+/// recipe, *An option that cannot be chosen yet*). Pressing the already
+/// chosen option publishes nothing, snora's own rule -- there is no more
+/// `Message::AlreadyChosen` to send.
+///
+/// Task 151 §2.1/§2.2 first tried `radio_group` here; Review 328 §3.1
+/// rejected it, for two reasons confirmed at the source and fixed since:
+/// its 44 px minimum covered the whole group, not each option (snora
+/// 0.68); and `disabled()` was group-wide, with no way to disable one
+/// option while the rest stayed live (snora 0.71's `disabled_options`,
+/// requested in
+/// `.git-exclude/upstream/snora/send/draft/orbok-snora-request-0.67.0-radio-group-options-2026-11-30.md`).
+/// Both are gone; see HANDOFF-066 follow-up §3.
+pub fn choice<'a, T, Message>(
+    tokens: &Tokens,
+    id: impl Into<iced::widget::Id>,
+    options: Vec<ChoiceOption<T>>,
+    selected: Option<T>,
+    unavailable: Vec<T>,
+    on_select: impl Fn(T) -> Message + 'a,
+) -> Element<'a, Message>
+where
+    T: Clone + PartialEq + 'a,
+    Message: Clone + 'a,
+{
+    let selected = selected.map(|value| ChoiceOption::new(value, String::new()));
+    let unavailable: Vec<ChoiceOption<T>> = unavailable
+        .into_iter()
+        .map(|value| ChoiceOption::new(value, String::new()))
+        .collect();
+    snora::design::radio_group(
+        tokens,
+        options,
+        selected.as_ref(),
+        move |option: ChoiceOption<T>| on_select(option.value),
+        direction(),
+    )
+    .horizontal(true)
+    .disabled_options(unavailable)
+    .id(id.into())
+    .into()
 }
 
 /// The widget id of the switch named `name`, so a test (or an operation) can
@@ -244,15 +253,11 @@ pub fn switch<'a>(
     is_on: bool,
     on_toggle: impl Fn(bool) -> Message + 'a,
 ) -> Element<'a, Message> {
-    snora::design::toggler(
-        tokens.for_snora_widget(),
-        is_on,
-        snora::LayoutDirection::Ltr,
-    )
-    .label(label.to_string())
-    .on_toggle(on_toggle)
-    .id(switch_id(name))
-    .into()
+    snora::design::toggler(tokens.for_snora_widget(), is_on, direction())
+        .label(label.to_string())
+        .on_toggle(on_toggle)
+        .id(switch_id(name))
+        .into()
 }
 
 // ── Control heights (Task 072) ────────────────────────────────────────────
@@ -541,7 +546,7 @@ pub fn result_card<'a>(
         card::surface(tokens, body)
     };
 
-    snora::control(inner)
+    snora::control(inner, direction())
         .on_press(on_select)
         .style(|_t, _s| iced::widget::button::Style::default())
         .into()
@@ -647,7 +652,7 @@ pub fn primary<'a>(
     label: &str,
     on: Option<Message>,
 ) -> Element<'a, Message> {
-    snora::design::button::primary_maybe(tokens.for_snora_widget(), label, on)
+    snora::design::button::primary_maybe(tokens.for_snora_widget(), label, on, direction()).into()
 }
 
 pub fn secondary<'a>(
@@ -655,7 +660,7 @@ pub fn secondary<'a>(
     label: &str,
     on: Option<Message>,
 ) -> Element<'a, Message> {
-    snora::design::button::secondary_maybe(tokens.for_snora_widget(), label, on)
+    snora::design::button::secondary_maybe(tokens.for_snora_widget(), label, on, direction()).into()
 }
 
 pub fn ghost<'a>(
@@ -663,7 +668,7 @@ pub fn ghost<'a>(
     label: &str,
     on: Option<Message>,
 ) -> Element<'a, Message> {
-    snora::design::button::ghost_maybe(tokens.for_snora_widget(), label, on)
+    snora::design::button::ghost_maybe(tokens.for_snora_widget(), label, on, direction()).into()
 }
 
 /// A text-styled navigation action (Task 140 §1a.3): every
@@ -682,7 +687,9 @@ pub fn link<'a>(
     on: Option<Message>,
 ) -> Element<'a, Message> {
     match on {
-        Some(message) => snora::design::button::link(tokens.for_snora_widget(), label, message),
+        Some(message) => {
+            snora::design::button::link(tokens.for_snora_widget(), label, message).into()
+        }
         None => text(label.to_string())
             .size(snora::design::style::text::label_size(
                 tokens.for_snora_widget(),
@@ -701,7 +708,7 @@ pub fn danger<'a>(
     label: &str,
     on: Option<Message>,
 ) -> Element<'a, Message> {
-    snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on)
+    snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on, direction()).into()
 }
 
 /// An icon + label button using the primary style.
@@ -730,7 +737,7 @@ pub fn icon_primary<'a>(
     let size = theme::body_s(tokens, sc);
     let content = hrow![icon_text(glyph, size.0), text(label.to_string()).size(size),]
         .spacing(tokens.spacing.sm);
-    let mut b = snora::control(content)
+    let mut b = snora::control(content, direction())
         .padding(control_padding(tokens))
         .style(move |_theme, status| btn_style::primary(&t, status));
     if let Some(msg) = on {
@@ -755,7 +762,7 @@ pub fn icon_secondary<'a>(
     let size = theme::body_s(tokens, sc);
     let content = hrow![icon_text(glyph, size.0), text(label.to_string()).size(size),]
         .spacing(tokens.spacing.sm);
-    let mut b = snora::control(content)
+    let mut b = snora::control(content, direction())
         .padding(control_padding(tokens))
         .style(move |_theme, status| btn_style::secondary(&t, status));
     if let Some(msg) = on {
@@ -780,7 +787,7 @@ pub fn job_progress<'a>(
         label,
         value,
         Tone::Accent,
-        snora::LayoutDirection::Ltr,
+        direction(),
     )
 }
 
@@ -795,10 +802,13 @@ pub fn cleanup_row<'a>(
     let mut r = hrow![].spacing(tokens.spacing.sm);
     for (label, msg) in actions {
         r = r.push(
-            snora::control(text(label.to_string()).size(theme::body_s(tokens, sc)))
-                .padding(Padding::from([tokens.spacing.md, tokens.spacing.lg]))
-                .style(outlined(tokens))
-                .on_press(msg),
+            snora::control(
+                text(label.to_string()).size(theme::body_s(tokens, sc)),
+                direction(),
+            )
+            .padding(Padding::from([tokens.spacing.md, tokens.spacing.lg]))
+            .style(outlined(tokens))
+            .on_press(msg),
         );
     }
     r.wrap().into()
@@ -816,7 +826,8 @@ pub fn danger_action<'a>(
     // button::danger_maybe already handles padding via snora; no extra
     // container padding is needed (RFC-052 §5 -- the prior zero padding
     // here was redundant and has been removed, not replaced with a helper).
-    let btn = snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on);
+    let btn =
+        snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on, direction());
     iced::widget::container(btn).into()
 }
 
@@ -871,8 +882,9 @@ pub fn removable_chip<'a>(
         on_change,
         Some(on_clear),
         tooltip.to_string(),
-        snora::LayoutDirection::Ltr,
+        direction(),
     )
+    .into()
 }
 
 /// Task 072: one chip primitive -- token-styled (outlined: a chip is an action,
@@ -900,7 +912,7 @@ pub fn chip<'a>(
         content = content.push(icon_text(glyph, size.0));
     }
     let t = tokens.clone();
-    snora::control(content)
+    snora::control(content, direction())
         .padding(Padding::from([tokens.spacing.xs, tokens.spacing.sm]))
         .style(move |_theme, status| btn_style::secondary(&t, status))
         .on_press(on_press)

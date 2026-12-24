@@ -13,7 +13,7 @@ use crate::views;
 use iced::Element;
 use snora::lucide;
 use snora::{
-    AppLayout, Icon, LayoutDirection, SideBar, SideBarItem, Tab, TabBar,
+    AppLayout, Icon, SideBar, SideBarItem, Tab, TabBar,
     design::widget::{app_side_bar, app_tab_bar},
     render,
 };
@@ -366,7 +366,7 @@ fn build_tab_bar(
         tokens.for_snora_widget(),
         TabBar { tabs, active },
         &tab_action_to_msg,
-        LayoutDirection::Ltr,
+        crate::components::direction(),
     )
 }
 
@@ -496,7 +496,7 @@ impl OrbokApp {
                 items: sidebar_items,
                 active: self.state.active_view.group(),
             },
-            LayoutDirection::Ltr,
+            crate::components::direction(),
         );
 
         // ── Tab bar: the pages of the active group, from the one list ────

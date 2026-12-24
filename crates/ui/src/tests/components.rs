@@ -91,15 +91,18 @@ fn component_smoke_result_card() {
 }
 
 fn cover() -> iced::Element<'static, Message> {
+    // Smoke test: never clicked, so `on_select` is never actually called --
+    // any existing `Message` works as its return value.
     crate::components::choice(
         &Tokens::light(),
-        iced::Pixels(12.0),
-        vec![crate::components::ChoiceOption {
-            label: "This folder and subfolders".into(),
-            chosen: true,
-            available: true,
-            on_press: Message::AlreadyChosen,
-        }],
+        "test-cover",
+        vec![crate::components::ChoiceOption::new(
+            true,
+            "This folder and subfolders",
+        )],
+        Some(true),
+        Vec::new(),
+        |_: bool| Message::ToggleAdvanced,
     )
 }
 

@@ -51,7 +51,8 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
         }
         return hrow![
             snora::control(
-                text(tr(locale, MessageKey::OpenRecentSearches)).size(theme::meta_s(tokens, sc))
+                text(tr(locale, MessageKey::OpenRecentSearches)).size(theme::meta_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::OpenRecentSearches)
             .style(components::outlined(tokens))
@@ -96,6 +97,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
 
             let search_again = snora::control(
                 text(tr(locale, MessageKey::SearchAgainButton)).size(theme::meta_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::SearchAgain(entry.id.clone()))
             .style(components::outlined(tokens));
@@ -106,6 +108,7 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
         entries = entries.push(
             snora::control(
                 text(tr(locale, MessageKey::ClearRecentSearches)).size(theme::meta_s(tokens, sc)),
+                components::direction(),
             )
             .on_press(Message::AskClearRecentSearches)
             .style(components::outlined(tokens)),
@@ -116,11 +119,15 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
         hrow![
             text(tr(locale, MessageKey::RecentSearchesLabel)).size(theme::label_s(tokens, sc)),
             // Task 072: an icon-only control keeps its label as a tooltip.
+            // HANDOFF-066 follow-up §2: `.mark_alone()` so the mark-only
+            // control does not pick up the words-wide room every other
+            // control gained in 0.74.
             tooltip(
-                snora::control(icon_text(
-                    char::from(lucide::X),
-                    theme::meta_s(tokens, sc).0
-                ))
+                snora::control(
+                    icon_text(char::from(lucide::X), theme::meta_s(tokens, sc).0),
+                    components::direction(),
+                )
+                .mark_alone()
                 .on_press(Message::CloseRecentSearches)
                 .style(components::outlined(tokens)),
                 text(tr(locale, MessageKey::NoticeDismiss)).size(theme::meta_s(tokens, sc)),
@@ -154,13 +161,15 @@ fn recent_searches_clear_control<'a>(state: &'a AppState) -> Element<'a, Message
                 .color(to_iced_color(tokens.palette.text_secondary)),
             hrow![
                 snora::control(
-                    text(tr(locale, MessageKey::Cancel)).size(theme::meta_s(tokens, sc))
+                    text(tr(locale, MessageKey::Cancel)).size(theme::meta_s(tokens, sc)),
+                    components::direction(),
                 )
                 .on_press(Message::CancelClearRecentSearches)
                 .style(components::outlined(tokens)),
                 snora::control(
                     text(tr(locale, MessageKey::ClearRecentSearches))
-                        .size(theme::meta_s(tokens, sc))
+                        .size(theme::meta_s(tokens, sc)),
+                    components::direction(),
                 )
                 .on_press(Message::ConfirmClearRecentSearches)
                 .style(components::destructive(tokens)),
@@ -173,6 +182,7 @@ fn recent_searches_clear_control<'a>(state: &'a AppState) -> Element<'a, Message
     } else {
         snora::control(
             text(tr(locale, MessageKey::ClearRecentSearches)).size(theme::meta_s(tokens, sc)),
+            components::direction(),
         )
         .on_press(Message::AskClearRecentSearches)
         .style(components::outlined(tokens))
@@ -314,22 +324,27 @@ fn search_location_row<'a>(state: &'a AppState) -> Element<'a, Message> {
             // not a fourth folder pill inside the same choice row.
             let meta = theme::meta_s(tokens, sc);
             let labels = disambiguated_folder_labels(&state.sources);
-            let options: Vec<components::ChoiceOption> = state
+            let options: Vec<components::ChoiceOption<SourceId>> = state
                 .sources
                 .iter()
                 .zip(labels)
-                .map(|(card, label)| components::ChoiceOption {
-                    label,
-                    chosen: false,
-                    available: true,
-                    on_press: Message::ExistingSearchFolderChosen(SourceId::from_string(
-                        card.source_id.clone(),
-                    )),
+                .map(|(card, label)| {
+                    components::ChoiceOption::new(
+                        SourceId::from_string(card.source_id.clone()),
+                        label,
+                    )
                 })
                 .collect();
             let choices_row: Element<'a, Message> = hrow![
                 text(tr(locale, MessageKey::SearchInLabel)).size(meta),
-                components::choice(tokens, meta, options),
+                components::choice(
+                    tokens,
+                    "search-existing-folder",
+                    options,
+                    None,
+                    Vec::new(),
+                    Message::ExistingSearchFolderChosen,
+                ),
                 components::link(
                     &state.snora_tokens,
                     tr(locale, MessageKey::NoticeActionChooseFolder),
@@ -368,13 +383,9 @@ fn search_location_row<'a>(state: &'a AppState) -> Element<'a, Message> {
                 location.scope()
             };
             let meta = theme::meta_s(tokens, sc);
-            let scope_option =
-                |candidate: SearchFolderScope, key: MessageKey| components::ChoiceOption {
-                    label: tr(locale, key).to_string(),
-                    chosen: scope == candidate,
-                    available: true,
-                    on_press: Message::SearchScopeChanged(candidate),
-                };
+            let scope_option = |candidate: SearchFolderScope, key: MessageKey| {
+                components::ChoiceOption::new(candidate, tr(locale, key).to_string())
+            };
             // Task 118: both scopes are shown, the current one chosen.
             let mut scopes = Vec::new();
             if !folder_only {
@@ -404,7 +415,14 @@ fn search_location_row<'a>(state: &'a AppState) -> Element<'a, Message> {
                     Message::SearchLocationCleared,
                     tr(locale, MessageKey::SearchLocationClear),
                 ),
-                components::choice(tokens, meta, scopes),
+                components::choice(
+                    tokens,
+                    "search-folder-scope",
+                    scopes,
+                    Some(scope),
+                    Vec::new(),
+                    Message::SearchScopeChanged,
+                ),
             ]
             .spacing(tokens.spacing.xs)
             .wrap()
@@ -431,7 +449,7 @@ pub(crate) fn friendly_notice<'a>(
         tokens.for_snora_widget(),
         notice.tone(),
         notice.body(locale).to_string(),
-        snora::LayoutDirection::Ltr,
+        components::direction(),
     )
     .title(notice.title(locale).to_string());
     // Task 060: a labelled action renders only when its raise site stored the
@@ -567,37 +585,31 @@ pub fn search_view(state: &AppState) -> Element<'_, Message> {
         // nothing (Task 053): it is the one unavailable option, disabled
         // rather than hidden so all three stay discoverable.
         let meta = theme::meta_s(tokens, sc);
-        let option = |key: MessageKey, mode: orbok_search::SearchMode, available: bool| {
-            components::ChoiceOption {
-                label: tr(locale, key).to_string(),
-                chosen: state.search_mode == mode,
-                available,
-                on_press: Message::SetSearchMode(mode),
-            }
+        let option = |key: MessageKey, mode: orbok_search::SearchMode| {
+            components::ChoiceOption::new(mode, tr(locale, key).to_string())
+        };
+        let unavailable = if state.capability == SearchCapability::KeywordOnly {
+            vec![orbok_search::SearchMode::Conceptual]
+        } else {
+            Vec::new()
         };
         content = content.push(
             hrow![
                 text(tr(locale, MessageKey::SearchModeLabel)).size(meta),
                 components::choice(
                     tokens,
-                    meta,
+                    "search-mode",
                     vec![
-                        option(
-                            MessageKey::SearchModeAuto,
-                            orbok_search::SearchMode::Auto,
-                            true
-                        ),
-                        option(
-                            MessageKey::SearchModeExact,
-                            orbok_search::SearchMode::Exact,
-                            true
-                        ),
+                        option(MessageKey::SearchModeAuto, orbok_search::SearchMode::Auto),
+                        option(MessageKey::SearchModeExact, orbok_search::SearchMode::Exact),
                         option(
                             MessageKey::SearchModeConceptual,
                             orbok_search::SearchMode::Conceptual,
-                            state.capability != SearchCapability::KeywordOnly,
                         ),
                     ],
+                    Some(state.search_mode),
+                    unavailable,
+                    Message::SetSearchMode,
                 ),
             ]
             .spacing(tokens.spacing.sm)
@@ -1032,22 +1044,30 @@ pub fn sources_view(state: &AppState) -> Element<'_, Message> {
                 detail,
                 components::choice(
                     tokens,
-                    theme::meta_s(tokens, sc),
+                    format!("source-scope-{}", card.source_id),
                     vec![
-                        components::ChoiceOption {
-                            label: tr(locale, MessageKey::SearchScopeSubfolders).to_string(),
-                            chosen: card.covers_subfolders,
-                            available: true,
-                            on_press: Message::WidenFolder(card.source_id.clone()),
-                        },
-                        components::ChoiceOption {
-                            label: tr(locale, MessageKey::SearchScopeOnly).to_string(),
-                            chosen: !card.covers_subfolders,
-                            available: true,
-                            // Narrowing asks first (Task 114).
-                            on_press: Message::AskNarrowFolder(card.source_id.clone()),
-                        },
+                        components::ChoiceOption::new(
+                            true,
+                            tr(locale, MessageKey::SearchScopeSubfolders).to_string(),
+                        ),
+                        components::ChoiceOption::new(
+                            false,
+                            tr(locale, MessageKey::SearchScopeOnly).to_string(),
+                        ),
                     ],
+                    Some(card.covers_subfolders),
+                    Vec::new(),
+                    {
+                        let source_id = card.source_id.clone();
+                        move |covers_subfolders: bool| {
+                            if covers_subfolders {
+                                Message::WidenFolder(source_id.clone())
+                            } else {
+                                // Narrowing asks first (Task 114).
+                                Message::AskNarrowFolder(source_id.clone())
+                            }
+                        }
+                    },
                 ),
                 refresh_action,
                 state.selected_source == Some(i),
@@ -1501,19 +1521,16 @@ pub fn models_view(state: &AppState) -> Element<'_, Message> {
 /// same copy, not a lookalike built twice.
 pub(crate) fn language_choice_row(state: &AppState) -> Element<'_, Message> {
     let tokens = &state.tokens;
-    let sc = state.text_scale;
     components::choice(
         tokens,
-        theme::body_s(tokens, sc),
+        "language",
         Locale::ALL
             .iter()
-            .map(|candidate| components::ChoiceOption {
-                label: candidate.display_name().to_string(),
-                chosen: *candidate == state.locale,
-                available: true,
-                on_press: Message::SetLocale(*candidate),
-            })
+            .map(|candidate| components::ChoiceOption::new(*candidate, candidate.display_name()))
             .collect(),
+        Some(state.locale),
+        Vec::new(),
+        Message::SetLocale,
     )
 }
 
@@ -1526,16 +1543,16 @@ pub(crate) fn text_scale_choice_row(state: &AppState) -> Element<'_, Message> {
     let locale = state.locale;
     components::choice(
         tokens,
-        theme::body_s(tokens, sc),
+        "text-scale",
         TextScale::ALL
             .iter()
-            .map(|candidate| components::ChoiceOption {
-                label: tr(locale, candidate.label_key()).to_string(),
-                chosen: *candidate == sc,
-                available: true,
-                on_press: Message::SetTextScale(*candidate),
+            .map(|candidate| {
+                components::ChoiceOption::new(*candidate, tr(locale, candidate.label_key()))
             })
             .collect(),
+        Some(sc),
+        Vec::new(),
+        Message::SetTextScale,
     )
 }
 
@@ -1552,16 +1569,16 @@ pub fn settings_view(state: &AppState) -> Element<'_, Message> {
     // wizard's first screen (Task 140 §1.2).
     let theme_row = components::choice(
         tokens,
-        theme::body_s(tokens, sc),
+        "theme",
         Theme::ALL
             .iter()
-            .map(|candidate| components::ChoiceOption {
-                label: tr(locale, candidate.label_key()).to_string(),
-                chosen: *candidate == state.theme,
-                available: true,
-                on_press: Message::SetTheme(*candidate),
+            .map(|candidate| {
+                components::ChoiceOption::new(*candidate, tr(locale, candidate.label_key()))
             })
             .collect(),
+        Some(state.theme),
+        Vec::new(),
+        Message::SetTheme,
     );
 
     let content = column![
