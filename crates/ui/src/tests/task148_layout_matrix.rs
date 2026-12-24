@@ -492,10 +492,7 @@ fn the_search_page_with_a_result_matrix() {
                         tr(locale, MessageKey::SearchModeExact),
                         |messages| {
                             messages.iter().all(|m| {
-                                matches!(
-                                    m,
-                                    Message::SetSearchMode(orbok_search::SearchMode::Exact)
-                                )
+                                matches!(m, Message::SetSearchMode(orbok_search::SearchMode::Exact))
                             })
                         },
                     );
@@ -551,8 +548,9 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
             expect.push(label(tr(locale, MessageKey::SearchScopeOnly)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                let what =
-                    format!("search, one folder chosen by default, {locale:?}, {scale:?}, {window:?}");
+                let what = format!(
+                    "search, one folder chosen by default, {locale:?}, {scale:?}, {window:?}"
+                );
                 assert_matrix(app.view(), window, &what, &expect, &natural);
                 // Review 339 §2.1: the search page's own "search-folder-scope"
                 // choice's 44 px floor. The fixture's folder covers
@@ -642,7 +640,8 @@ fn the_search_page_with_two_folders_and_no_location_matrix() {
             expect.push(label(tr(locale, MessageKey::SearchFolderNotChosen)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                let what = format!("search, two folders, none chosen, {locale:?}, {scale:?}, {window:?}");
+                let what =
+                    format!("search, two folders, none chosen, {locale:?}, {scale:?}, {window:?}");
                 assert_matrix(app.view(), window, &what, &expect, &natural);
                 // Review 339 §2.1: the existing-folders choice's own 44
                 // px floor. Nothing is chosen in this fixture, so both
@@ -798,9 +797,9 @@ fn the_settings_page_matrix() {
                         &what,
                         tr(locale, crate::theme::Theme::Dark.label_key()),
                         |messages| {
-                            messages.iter().all(|m| {
-                                matches!(m, Message::SetTheme(crate::theme::Theme::Dark))
-                            })
+                            messages
+                                .iter()
+                                .all(|m| matches!(m, Message::SetTheme(crate::theme::Theme::Dark)))
                         },
                     );
                     let other_scale = TextScale::ALL
