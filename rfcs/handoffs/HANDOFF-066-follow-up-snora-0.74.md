@@ -139,3 +139,11 @@ The Windows Store listing keeps its own pictures; changing them is not part of t
 - [ ] Review request in `.git-exclude/review-request/`, with the CI run id and its result first.
 
 After it is accepted, the architect adds a follow-up section to RFC-066's closure record.
+
+## Update 2026-12-24 (Review 339)
+
+- **Target snora 0.76, not 0.74.** 0.76 fixes controls that did not fit being invisible yet pressable (`.git-exclude/upstream/snora/receive/0.76.0/`). 0.75 deprecates `FocusTokens::ring_color`: orbok reads `palette.focus` instead. Review 339 §3 lists what else 0.75/0.76 ask.
+- **§1's stable ids are proven headless,** not by a GUI run. Every control repeated per row has an id from its row's key, unique on the page; a test with two rows checks it (Review 339 §2.3).
+- **§3's 44 px per option stays in the layout matrix,** by click probe, at every locale and window size, as before (Review 339 §2.1).
+- **§4's words** are given in Review 339 §5.
+- **Pictures are headless,** independent of Owner Task 007.
