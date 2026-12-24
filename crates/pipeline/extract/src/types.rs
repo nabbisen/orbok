@@ -118,44 +118,6 @@ pub fn chunk_location_quality(
     }
 }
 
-#[cfg(test)]
-mod location_quality_tests {
-    use super::*;
-
-    #[test]
-    fn all_exact_segments_yield_exact() {
-        assert_eq!(
-            chunk_location_quality([LocationQuality::Exact, LocationQuality::Exact]),
-            "exact"
-        );
-    }
-
-    #[test]
-    fn any_approximate_or_page_only_yields_approximate() {
-        assert_eq!(
-            chunk_location_quality([LocationQuality::Exact, LocationQuality::PageOnly]),
-            "approximate"
-        );
-        assert_eq!(
-            chunk_location_quality([LocationQuality::Exact, LocationQuality::Approximate]),
-            "approximate"
-        );
-    }
-
-    #[test]
-    fn any_unknown_yields_unknown_even_alongside_exact() {
-        assert_eq!(
-            chunk_location_quality([LocationQuality::Exact, LocationQuality::Unknown]),
-            "unknown"
-        );
-    }
-
-    #[test]
-    fn no_segments_yields_unknown() {
-        assert_eq!(chunk_location_quality([]), "unknown");
-    }
-}
-
 // ── Resource limits ─────────────────────────────────────────────────────
 
 /// Per-extraction resource limits (RFC-044 §9).
@@ -344,5 +306,46 @@ pub fn read_error_category(e: &std::io::Error) -> ErrorCategory {
         std::io::ErrorKind::PermissionDenied => ErrorCategory::PermissionDenied,
         std::io::ErrorKind::NotFound => ErrorCategory::SourceMissing,
         _ => ErrorCategory::ReadError,
+    }
+}
+
+// HANDOFF-066 follow-up: moved to the end of the file -- a newer clippy
+// (`items_after_test_module`) flags every non-test item that follows a
+// `#[cfg(test)]` module, and this one used to sit between two of them.
+#[cfg(test)]
+mod location_quality_tests {
+    use super::*;
+
+    #[test]
+    fn all_exact_segments_yield_exact() {
+        assert_eq!(
+            chunk_location_quality([LocationQuality::Exact, LocationQuality::Exact]),
+            "exact"
+        );
+    }
+
+    #[test]
+    fn any_approximate_or_page_only_yields_approximate() {
+        assert_eq!(
+            chunk_location_quality([LocationQuality::Exact, LocationQuality::PageOnly]),
+            "approximate"
+        );
+        assert_eq!(
+            chunk_location_quality([LocationQuality::Exact, LocationQuality::Approximate]),
+            "approximate"
+        );
+    }
+
+    #[test]
+    fn any_unknown_yields_unknown_even_alongside_exact() {
+        assert_eq!(
+            chunk_location_quality([LocationQuality::Exact, LocationQuality::Unknown]),
+            "unknown"
+        );
+    }
+
+    #[test]
+    fn no_segments_yields_unknown() {
+        assert_eq!(chunk_location_quality([]), "unknown");
     }
 }
