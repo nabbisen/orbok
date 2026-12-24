@@ -53,18 +53,42 @@
 //! those). [`group_id`] builds the same label from a known id, for an
 //! `expected` list to compare against.
 //!
-//! **Not yet covered here:** per-option arrow-key reachability --
-//! skipping a disabled option, in both directions, wrapping at the ends
-//! -- for every choice on every page (HANDOFF-066 follow-up §3's own
-//! item). This file's own "what this can and cannot prove" limitation
-//! above (no way to run `Operation`/`Task` against the `Simulator`)
-//! applies to arrow keys exactly as it does to Tab: `radio_group`'s own
-//! `answer_keys` closure is private to `snora-widgets`, reachable only
-//! through a real event loop this file cannot drive.
+//! **The arrow keys, tried and found still out of reach (Review 339
+//! §2.2).** The plan was: click an option (believed to leave focus on
+//! its group, snora 0.70 §1), tap an arrow, read the message
+//! `skin.control(group).answer_keys(..)` publishes
+//! (`snora-widgets::form.rs` ~1098-1130; RFC-146 R-2: the arrows skip a
+//! disabled option, both directions, and wrap). Built as `arrow_from`
+//! and run against the search-mode group (one disabled option) and the
+//! theme group (none disabled): every run published only the click's
+//! own message, never a second one from the arrow. Reading
+//! `snora-interaction::control::Control`'s own doc settled why: **"a
+//! click presses it and does not focus it" (RFC-121)** -- superseding
+//! the 0.70 rule this plan relied on. "Focus moves only by the keyboard
+//! (Tab, through `snora::keyboard::traverse`) or by the application," so
+//! there is no click that gives a group focus for a key to then answer
+//! -- the same "no way to run Tab's own `Operation`/`Task`" limitation
+//! above, covering the arrows too, not a second, separate gap.
+//! `arrow_from` and both tests were removed rather than kept failing or
+//! disabled.
+//!
+//! Review 339's own fallback applies: test what orbok controls (a
+//! group's options and its `disabled_options`), not snora's own arrow
+//! rule. For the one group with a disabled option, this already exists
+//! and passes --
+//! `task053_search_mode::conceptual_button_is_disabled_on_a_keyword_only_install`
+//! confirms Conceptual is clickable under `SearchCapability::Hybrid`
+//! and has no `on_press` at all under `KeywordOnly`, i.e. that orbok's
+//! own `disabled_options` is `[Conceptual]` exactly when the install has
+//! no model and empty otherwise -- the one fact an arrow test would
+//! have needed besides snora's own (already snora-tested) wrap/skip
+//! behaviour. No further "what orbok controls" gap: every other choice
+//! on every page has no disabled option at all, so there is nothing
+//! group-specific left for a new test to add.
 
 use crate::i18n::{Locale, MessageKey, tr};
-use crate::state::Message;
-use crate::tests::iced_test_guard;
+use crate::state::{AppState, Message, SearchResultDisplay, SourceCard, ViewId};
+use crate::tests::{NARROW, iced_test_guard};
 use crate::theme::TextScale;
 use iced::{Rectangle, Size};
 use iced_test::Simulator;
@@ -73,7 +97,6 @@ use std::sync::{Arc, Mutex};
 
 use super::task148_layout_matrix::{folders_app, search_app, settings_app, wizard_app};
 
-const NARROW: Size = Size::new(450.0, 1400.0);
 const REFERENCE: Size = Size::new(1280.0, 720.0);
 
 fn window_sizes() -> [Size; 2] {
@@ -137,8 +160,8 @@ const UNLABELED: &str = "<unlabeled: a text input>";
 /// [`focusable_labels_in_order`] reads one off the real page, from the
 /// same `id` `choice`'s own caller gave it, so the two can never drift
 /// apart by hand-formatting the same `Id` two different ways.
-fn group_id(id: &'static str) -> String {
-    format!("{:?}", iced::widget::Id::from(id))
+fn group_id(id: impl Into<iced::widget::Id>) -> String {
+    format!("{:?}", id.into())
 }
 
 /// Whether `id`'s own `Debug` output names it `Custom` -- the shape
@@ -366,7 +389,7 @@ fn the_search_page_s_focus_order() {
                 group_id("search-existing-folder"),
                 "Choose another folder".into(),
                 group_id("search-mode"),
-                "Quarterly report".into(),
+                group_id(format!("result-{:?}", "/docs/report.md")),
             ],
             Locale::Ja => vec![
                 "検索".into(),
@@ -378,7 +401,7 @@ fn the_search_page_s_focus_order() {
                 group_id("search-existing-folder"),
                 "別のフォルダーを選ぶ".into(),
                 group_id("search-mode"),
-                "Quarterly report".into(),
+                group_id(format!("result-{:?}", "/docs/report.md")),
             ],
         };
         assert_focus_order(
@@ -411,8 +434,8 @@ fn the_folders_page_s_focus_order() {
                 "Add folder".into(),
                 UNLABELED.into(),
                 group_id("source-scope-s1"),
-                "Prepare again".into(),
-                "Remove from orbok".into(),
+                group_id("source-refresh-s1"),
+                group_id("source-remove-s1"),
             ],
             Locale::Ja => vec![
                 "検索".into(),
@@ -424,8 +447,8 @@ fn the_folders_page_s_focus_order() {
                 "フォルダーを追加".into(),
                 UNLABELED.into(),
                 group_id("source-scope-s1"),
-                "再準備".into(),
-                "orbokから削除".into(),
+                group_id("source-refresh-s1"),
+                group_id("source-remove-s1"),
             ],
         };
         assert_focus_order(
@@ -524,4 +547,192 @@ fn the_wizard_s_first_screen_focus_order() {
             &expected,
         );
     }
+}
+
+// ── Stable ids on every control that repeats per row (Review 339 §2.3) ───
+//
+// HANDOFF-066 follow-up §1's own instruction was to run a debug build and
+// read snora's stderr warning while navigating a real window. Review 339
+// §2.3 reads the warning's own rule mechanically instead (RFC-149: a
+// control in a list that changes needs an id made from its row's own key,
+// unique on the page) and proves it headless: every `Candidate::Focusable`
+// inside a row -- Folders' per-card buttons/choice, a history entry's
+// "Search again", a result's own card/recovery/file actions -- has a
+// `Custom` id ([`is_named`]), and no two `Focusable`s on the page share
+// one (a shared id would leave nothing focused, snora 0.70 §1). Built
+// with two rows each, so a collision between two different rows' ids
+// would actually be caught, not hidden by there being only one row to
+// collide with itself.
+
+/// Every `Candidate::Focusable`'s id on the page, named or not.
+fn all_focusable_ids(view: iced::Element<'_, Message>) -> Vec<Option<iced::widget::Id>> {
+    use iced_test::selector::Candidate;
+    use std::sync::{Arc, Mutex};
+
+    let mut ui = Simulator::with_size(iced::Settings::default(), REFERENCE, view);
+    let ids: Arc<Mutex<Vec<Option<iced::widget::Id>>>> = Arc::default();
+    let sink = ids.clone();
+    let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+        if let Candidate::Focusable { id, .. } = c {
+            sink.lock().unwrap().push(id.cloned());
+        }
+        None
+    });
+    ids.lock().unwrap().clone()
+}
+
+/// Asserts every id in `expected_named` (a row control this task gave a
+/// stable id to) is present, `Custom`, and that no two `Custom` ids on
+/// the whole page collide -- across every id, not only the ones this
+/// test names, so a collision between a row id and some other control's
+/// id would be caught too.
+fn assert_row_ids_named_and_unique(
+    view: iced::Element<'_, Message>,
+    what: &str,
+    expected_named: &[String],
+) {
+    let ids = all_focusable_ids(view);
+    let named: Vec<String> = ids
+        .iter()
+        .flatten()
+        .filter(|id| is_named(id))
+        .map(|id| format!("{id:?}"))
+        .collect();
+    for expected in expected_named {
+        assert!(
+            named.contains(expected),
+            "{what}: expected a Custom-id Focusable {expected:?}, found {named:?}"
+        );
+    }
+    let mut seen = std::collections::HashSet::new();
+    for id in &named {
+        assert!(
+            seen.insert(id.clone()),
+            "{what}: id {id:?} is shared by more than one Focusable -- a shared id \
+             leaves nothing focused (snora 0.70 §1)"
+        );
+    }
+}
+
+#[test]
+fn every_folder_card_s_controls_have_a_stable_id_unique_across_cards() {
+    let _guard = iced_test_guard();
+    let state = AppState {
+        active_view: ViewId::Sources,
+        sources: vec!["s1", "s2"]
+            .into_iter()
+            .map(|id| SourceCard {
+                display_name: format!("Folder {id}"),
+                display_path: format!("/home/user/{id}"),
+                indexed: 3,
+                stale: 0,
+                failed: 0,
+                no_text_found: 0,
+                unfinished_jobs: 0,
+                status: orbok_core::SourceStatus::Active,
+                source_id: id.into(),
+                covers_subfolders: true,
+            })
+            .collect(),
+        ..AppState::default()
+    };
+    let expected: Vec<String> = ["s1", "s2"]
+        .iter()
+        .flat_map(|id| {
+            [
+                group_id(format!("source-scope-{id}")),
+                group_id(format!("source-refresh-{id}")),
+                group_id(format!("source-remove-{id}")),
+            ]
+        })
+        .collect();
+    assert_row_ids_named_and_unique(
+        crate::views::sources_view(&state),
+        "folders, two cards",
+        &expected,
+    );
+}
+
+#[test]
+fn every_history_entry_s_control_has_a_stable_id_unique_across_entries() {
+    use orbok_core::{SearchHistoryEntry, SearchHistoryId};
+
+    let _guard = iced_test_guard();
+    let mut state = AppState {
+        active_view: ViewId::Search,
+        ..AppState::default()
+    };
+    state.search_ui.history_panel_open = true;
+    state.search_ui.history = ["h1", "h2"]
+        .into_iter()
+        .map(|id| SearchHistoryEntry {
+            id: SearchHistoryId::new(id.to_string()),
+            search_text: format!("query {id}"),
+            filters: Vec::new(),
+            created_at: "2026-06-21T10:00:00Z".to_string(),
+            last_used_at: "2026-06-21T10:00:00Z".to_string(),
+            previous_result_count: Some(3),
+            locale: "en".to_string(),
+        })
+        .collect();
+    let expected: Vec<String> = ["h1", "h2"]
+        .iter()
+        .map(|id| group_id(format!("history-again-{id}")))
+        .collect();
+    assert_row_ids_named_and_unique(
+        crate::views::search_view(&state),
+        "search, two history entries",
+        &expected,
+    );
+}
+
+#[test]
+fn every_result_s_controls_have_a_stable_id_unique_across_results() {
+    let _guard = iced_test_guard();
+    let mut state = AppState {
+        active_view: ViewId::Search,
+        last_query: Some("report".into()),
+        selected_result: Some(0),
+        ..AppState::default()
+    };
+    state.sources.push(SourceCard {
+        display_name: "Documents".into(),
+        display_path: "/home/user/Documents".into(),
+        indexed: 3,
+        stale: 0,
+        failed: 0,
+        no_text_found: 0,
+        unfinished_jobs: 0,
+        status: orbok_core::SourceStatus::Active,
+        source_id: "s1".into(),
+        covers_subfolders: true,
+    });
+    state.search_results = ["/docs/one.md", "/docs/two.md"]
+        .iter()
+        .map(|path| SearchResultDisplay {
+            display_path: (*path).into(),
+            canonical_path: (*path).into(),
+            title: Some("A result".into()),
+            heading_path: None,
+            snippet: Some("a snippet".into()),
+            keyword_rank: 1,
+            badges: vec![],
+            trust: Default::default(),
+        })
+        .collect();
+    let expected: Vec<String> = ["/docs/one.md", "/docs/two.md"]
+        .iter()
+        .map(|path| group_id(format!("result-{path:?}")))
+        .chain(["/docs/one.md"].iter().flat_map(|path| {
+            [
+                group_id(format!("result-{path:?}-open")),
+                group_id(format!("result-{path:?}-reveal")),
+            ]
+        }))
+        .collect();
+    assert_row_ids_named_and_unique(
+        crate::views::search_view(&state),
+        "search, two results, one selected",
+        &expected,
+    );
 }

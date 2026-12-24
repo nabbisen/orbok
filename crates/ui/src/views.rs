@@ -95,12 +95,17 @@ fn recent_searches_panel<'a>(state: &'a AppState) -> Element<'a, Message> {
                 );
             }
 
+            // HANDOFF-066 follow-up §1, Review 339 §2.3: a stable id made
+            // from the row's own key (the history entry's own id, not
+            // its place in the list), so focus stays on it when an
+            // entry arrives, leaves or moves.
             let search_again = snora::control(
                 text(tr(locale, MessageKey::SearchAgainButton)).size(theme::meta_s(tokens, sc)),
                 components::direction(),
             )
             .on_press(Message::SearchAgain(entry.id.clone()))
-            .style(components::outlined(tokens));
+            .style(components::outlined(tokens))
+            .id(format!("history-again-{}", entry.id.as_str()));
 
             entries = entries.push(column![entry_col, search_again].spacing(tokens.spacing.xs));
         }
@@ -690,6 +695,7 @@ pub fn search_view(state: &AppState) -> Element<'_, Message> {
                         state.show_advanced,
                         is_selected,
                         Message::SelectResult(i),
+                        &result.canonical_path,
                     ));
                     // HANDOFF-038: what the user can do about a result that is
                     // not fully ready, and the detail behind its badge.
@@ -699,17 +705,22 @@ pub fn search_view(state: &AppState) -> Element<'_, Message> {
                     // HANDOFF-041 §3: until a preview pane exists, the
                     // selected result carries its two file actions.
                     if is_selected {
+                        // HANDOFF-066 follow-up §1, Review 339 §2.3: ids
+                        // from the row's own key, as `result_card`/
+                        // `trust_recovery` above.
                         content = content.push(
                             hrow![
-                                components::secondary(
+                                components::secondary_with_id(
                                     &state.snora_tokens,
                                     tr(locale, MessageKey::SearchResultOpenFile),
                                     Some(Message::OpenResult(i)),
+                                    format!("result-{:?}-open", result.canonical_path),
                                 ),
-                                components::secondary(
+                                components::secondary_with_id(
                                     &state.snora_tokens,
                                     tr(locale, MessageKey::SearchResultShowInFolder),
                                     Some(Message::RevealResult(i)),
+                                    format!("result-{:?}-reveal", result.canonical_path),
                                 ),
                             ]
                             .spacing(tokens.spacing.sm)
@@ -812,13 +823,19 @@ fn trust_recovery<'a>(
             continue;
         }
         any_button = true;
-        buttons = buttons.push(components::secondary(
+        // HANDOFF-066 follow-up §1, Review 339 §2.3: a stable id from the
+        // row's own key (`canonical_path`, unique per result -- already
+        // used as one elsewhere above), not `index` (its place in the
+        // list, which `TrustRecoveryAction` itself is keyed by but which
+        // changes if results reorder).
+        buttons = buttons.push(components::secondary_with_id(
             &state.snora_tokens,
             tr(locale, key),
             Some(Message::TrustRecoveryAction {
                 result_idx: index,
                 action: *action,
             }),
+            format!("result-{:?}-{action:?}", result.canonical_path),
         ));
     }
     if any_button {
@@ -1074,6 +1091,7 @@ pub fn sources_view(state: &AppState) -> Element<'_, Message> {
                 // Task 062: the button was unlabelled, and removed directly.
                 tr(locale, MessageKey::SourceActionRemoveFromOrbok),
                 Message::AskRemoveSource(card.source_id.clone()),
+                &card.source_id,
             ));
         }
     }

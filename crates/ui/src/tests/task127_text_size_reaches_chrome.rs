@@ -177,6 +177,7 @@ fn the_result_cards_title_scales_once_not_twice() {
             false,
             false,
             Message::SelectResult(0),
+            "/docs/a-result-title.md",
         )
     };
     let height_at = |sc: TextScale| -> f32 {

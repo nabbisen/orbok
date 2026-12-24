@@ -80,6 +80,23 @@ pub(crate) fn iced_test_guard() -> MutexGuard<'static, ()> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
+
+/// `crate::main::window_settings`'s own house minimum window width (Task
+/// 158/Review 336 §2: raised from 450, the width two other, narrower,
+/// already-closed tests still probe below the house floor on purpose --
+/// `task106_narrow_window.rs`, `task127_text_size_reaches_chrome.rs` --
+/// those are unaffected: this constant's own job is holding the *real*
+/// minimum to its own stricter check, not the narrowest width any test
+/// in this crate happens to try). Tall enough that vertical scrolling,
+/// which every page this crate's matrices cover already allows, never
+/// hides a label.
+///
+/// `task148_layout_matrix` and `task151_keyboard_matrix` both read this
+/// one constant (Review 339 §2.4) rather than each keeping its own
+/// copy, which had drifted: the keyboard matrix's own `NARROW` was
+/// still 450 (Task 148's own pre-raise value) after the layout matrix's
+/// was raised to 550.
+pub(crate) const NARROW: iced::Size = iced::Size::new(550.0, 1400.0);
 mod task118_choice_and_switch;
 mod task121_folder_chip;
 mod task122_model_folder_button;
@@ -89,7 +106,7 @@ mod task127_text_size_reaches_chrome;
 mod task128_what_a_result_and_a_page_show_is_clean;
 mod task132_offer_added_folders;
 mod task138_follow_system_follows_the_system;
-mod task140_controls_are_at_least_44_square;
+pub(crate) mod task140_controls_are_at_least_44_square;
 mod task140_evidence;
 mod task147_search_always_answers;
 mod task148_layout_matrix;

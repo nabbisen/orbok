@@ -204,14 +204,31 @@ fn icon_secondary_is_at_least_44_square() {
 /// source: `mouse_area(MinTarget::new(row))` -- neither widget emits one of
 /// its own, both just forward into their child's `operate`), so this
 /// anchors the 44x44 square differently than `icon_primary`'s own
-/// `tightest_container_bounds` technique: at the option's own dot (the one
-/// real small `container` on the row, immediately left of the label,
-/// confirmed in `snora-widgets`' `form.rs`) for the box's exact left edge
-/// (width only grows to the end, so the dot's left edge *is* the grown
-/// box's left edge), and at the dot/label row's own vertical center for
-/// the box's height (growth is split evenly, so the grown box's vertical
-/// center is the row's own, whatever the row's natural height is).
-fn option_anchor(ui: &mut Simulator<Message>, label: &str) -> (f32, f32) {
+/// `tightest_container_bounds` technique: at the option's own row (the
+/// smallest `Candidate::Container` that contains the label on both axes --
+/// its dot, gap and label, nothing wider) for the box's left edge (width
+/// only grows to the end, so the row's own left edge *is* the grown box's
+/// left edge), and at that same row's vertical center for the box's height
+/// (growth is split evenly, so the grown box's vertical center is the
+/// row's own, whatever the row's natural height is).
+///
+/// **Not "the container immediately left of the label."** An earlier
+/// version picked the qualifying container with the largest `x` --
+/// meant to find the dot, immediately left of the label -- but a radio
+/// dot is drawn as an *outer ring* container with an *inner fill*
+/// container nested inside it, both at the same place; the inner one's
+/// `x` is a few pixels larger (it sits inside the ring's own border),
+/// so "largest x" picked the inner fill, a few pixels right of the
+/// row's own true left edge. At most window sizes and labels the extra
+/// room `MinTarget` grows the option to swallowed the error; a 550 px
+/// window with a short CJK label ("大", Review 339 §2.1's own
+/// multi-locale sweep) left too little of it, and two of the four
+/// corners this file's own `messages_from_44_square_at_option` clicks
+/// landed past the box's real right edge. Containment on both axes
+/// cannot make that mistake: the dot (its ring, 17.5 px, or its fill,
+/// 9.5 px) ends well before the label starts, so neither one *contains*
+/// it, however its `x` compares to another container's.
+pub(crate) fn option_anchor(ui: &mut Simulator<Message>, label: &str) -> (f32, f32) {
     use iced_test::selector::Candidate;
     use std::sync::{Arc, Mutex};
 
@@ -240,17 +257,18 @@ fn option_anchor(ui: &mut Simulator<Message>, label: &str) -> (f32, f32) {
         .first()
         .copied()
         .unwrap_or_else(|| panic!("no text {label:?}"));
-    let dot = containers
+    let row = containers
         .iter()
         .filter(|c| {
-            c.y < text.y + text.height && c.y + c.height > text.y && c.x + c.width <= text.x + 0.5
+            c.y <= text.y + 0.5
+                && c.y + c.height >= text.y + text.height - 0.5
+                && c.x <= text.x + 0.5
+                && c.x + c.width >= text.x + text.width - 0.5
         })
-        .max_by(|a, b| a.x.total_cmp(&b.x))
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
         .copied()
-        .unwrap_or_else(|| panic!("no dot container immediately left of the label {label:?}"));
-    let row_top = text.y.min(dot.y);
-    let row_bottom = (text.y + text.height).max(dot.y + dot.height);
-    (dot.x, (row_top + row_bottom) / 2.0)
+        .unwrap_or_else(|| panic!("no row container holding the label {label:?} on both axes"));
+    (row.x, row.y + row.height / 2.0)
 }
 
 /// Clicks the four corners of the 44x44 square the option's own hit area
@@ -258,11 +276,15 @@ fn option_anchor(ui: &mut Simulator<Message>, label: &str) -> (f32, f32) {
 /// edge and vertical center), and returns every message the clicks
 /// produced -- a corner landing outside the real (grown) hit area produces
 /// no message there, same contract as `messages_from_44_square_corners`.
-fn messages_from_44_square_at_option(
+///
+/// `window`: the layout matrix (Review 339 §2.1) runs this at its own
+/// several window sizes, not only this file's own single `WINDOW`.
+pub(crate) fn messages_from_44_square_at_option(
     view: iced::Element<'_, Message>,
+    window: iced::Size,
     label: &str,
 ) -> Vec<Message> {
-    let mut ui = Simulator::with_size(iced::Settings::default(), WINDOW, view);
+    let mut ui = Simulator::with_size(iced::Settings::default(), window, view);
     let (left, v_center) = option_anchor(&mut ui, label);
     let inset = 0.5;
     for (dx, dy) in [
@@ -289,6 +311,7 @@ fn a_choice_option_is_at_least_44_square() {
     state.update(&Message::SetTextScale(TextScale::Default));
     let messages = messages_from_44_square_at_option(
         crate::views::settings_view(&state),
+        WINDOW,
         tr(Locale::En, MessageKey::TextScaleLarge),
     );
     assert_eq!(

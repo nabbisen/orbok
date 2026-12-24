@@ -149,6 +149,7 @@ fn a_suppressed_heading_reserves_no_row() {
             false,
             false,
             Message::SelectResult(0),
+            "/docs/My document.md",
         )
     };
     let mut no_heading = simulator(card(""));

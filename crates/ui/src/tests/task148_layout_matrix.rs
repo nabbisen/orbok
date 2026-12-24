@@ -58,22 +58,13 @@ use crate::shell::OrbokApp;
 use crate::state::{
     AppState, Message, ResultTrustDisplay, SearchResultDisplay, SourceCard, ViewId, WizardState,
 };
-use crate::tests::iced_test_guard;
+use crate::tests::{NARROW, iced_test_guard};
 use crate::theme::TextScale;
 use iced::{Rectangle, Size};
 use iced_test::Simulator;
 use iced_test::selector::Candidate;
 use std::sync::{Arc, Mutex};
 
-/// `crate::main::window_settings`'s own house minimum window width (Task
-/// 158/Review 336 §2: raised from 450, the width two other, narrower,
-/// already-closed tests still probe below the house floor on purpose --
-/// `task106_narrow_window.rs`, `task127_text_size_reaches_chrome.rs` --
-/// those are unaffected: this matrix's own job is holding the *real*
-/// minimum to its own stricter check, not the narrowest width any test
-/// in this crate happens to try). Tall enough that vertical scrolling,
-/// which every page here already allows, never hides a label.
-const NARROW: Size = Size::new(550.0, 1400.0);
 /// The GUI rule file's own manual-capture default
 /// (`.git-exclude/rules/project-instructions-gui-common.md`).
 const REFERENCE: Size = Size::new(1280.0, 720.0);
@@ -129,34 +120,6 @@ impl Expect {
 enum Target {
     Text(String),
     Switch(&'static str),
-    /// A `snora::control` found by its own visible text -- measured as
-    /// the smallest `Candidate::Focusable` that contains the text, not
-    /// the bare text's own bounds. Added for Review 328 §3.2, back when
-    /// every `components::choice` option was its own `snora::control`.
-    ///
-    /// **Not used for a choice option since HANDOFF-066 follow-up §3**:
-    /// an option now sits in a `snora::design::radio_group`, where the
-    /// *group* -- not the option -- is the one `Candidate::Focusable`
-    /// (an option is "a pointer target and not a focus target", snora's
-    /// own `min_target.rs` module doc), so this variant would measure
-    /// the whole group's bounds, not the option's -- a false pass, not
-    /// a crash, since the group still contains the text. The group's
-    /// own `.id(..)` with `Target::Switch`'s technique has the same
-    /// problem one level up (one id covers every option).
-    ///
-    /// An option's own grown hit area is not on any `Candidate` at all
-    /// (confirmed at the source: neither `MinTarget` nor the
-    /// `mouse_area` wrapping it register one of their own grown bounds
-    /// -- both just forward into their child's `operate`), so measuring
-    /// it needs an actual click, not a bounds lookup. That lives in
-    /// `task140_controls_are_at_least_44_square.rs`'s own
-    /// `option_anchor` + corner-click technique, run once per control
-    /// kind rather than across this file's whole locale x scale x
-    /// window matrix -- kept here, unused by a choice option today, for
-    /// a future *bare* `snora::control` this matrix might still need to
-    /// measure by its text.
-    #[allow(dead_code)]
-    Control(String),
 }
 
 impl Target {
@@ -164,7 +127,6 @@ impl Target {
         match self {
             Target::Text(t) => format!("{t:?}"),
             Target::Switch(name) => format!("the {name} switch"),
-            Target::Control(t) => format!("the {t:?} control"),
         }
     }
 }
@@ -196,15 +158,6 @@ fn switch(name: &'static str) -> Expect {
 fn switch_min(name: &'static str, w: f32, h: f32) -> Expect {
     Expect {
         target: Target::Switch(name),
-        min: Some((w, h)),
-        may_wrap: true,
-    }
-}
-
-#[allow(dead_code)]
-fn control_min(text: impl Into<String>, w: f32, h: f32) -> Expect {
-    Expect {
-        target: Target::Control(text.into()),
         min: Some((w, h)),
         may_wrap: true,
     }
@@ -312,44 +265,6 @@ fn assert_matrix(
                     .find(crate::components::switch_id(name))
                     .unwrap_or_else(|_| panic!("{what}: {describe} is not on the page"));
                 (found.bounds(), found.visible_bounds())
-            }
-            Target::Control(t) => {
-                let text_bounds = ui
-                    .find(t.as_str())
-                    .unwrap_or_else(|_| panic!("{what}: {describe} is not on the page"))
-                    .bounds();
-                type FocusableBounds = Vec<(Rectangle, Option<Rectangle>)>;
-                let focusables: Arc<Mutex<FocusableBounds>> = Arc::default();
-                let sink = focusables.clone();
-                let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
-                    if let Candidate::Focusable {
-                        bounds,
-                        visible_bounds,
-                        ..
-                    } = c
-                    {
-                        sink.lock().unwrap().push((bounds, visible_bounds));
-                    }
-                    None
-                });
-                let focusables = focusables.lock().unwrap();
-                fn contains(outer: &Rectangle, inner: &Rectangle) -> bool {
-                    outer.x <= inner.x + 0.5
-                        && outer.y <= inner.y + 0.5
-                        && outer.x + outer.width >= inner.x + inner.width - 0.5
-                        && outer.y + outer.height >= inner.y + inner.height - 0.5
-                }
-                fn area(r: &Rectangle) -> f32 {
-                    r.width * r.height
-                }
-                focusables
-                    .iter()
-                    .filter(|(b, _)| contains(b, &text_bounds))
-                    .min_by(|(a, _), (b, _)| area(a).total_cmp(&area(b)))
-                    .copied()
-                    .unwrap_or_else(|| {
-                        panic!("{what}: {describe} has no Focusable control containing it")
-                    })
             }
         };
         assert!(
@@ -462,6 +377,52 @@ fn assert_matrix(
     }
 }
 
+/// A `components::choice` option's own 44 px floor, proven across this
+/// matrix (Review 339 §2.1) rather than at one control kind and one
+/// window size the way `task140_controls_are_at_least_44_square`'s own
+/// `a_choice_option_is_at_least_44_square` does (which stays, as the
+/// single, simplest worked example -- Review 339's own "can stay as the
+/// unit-level example"). `assert_matrix` cannot hold this floor itself:
+/// since HANDOFF-066 follow-up §3 an option sits inside a
+/// `snora::design::radio_group`, where only the *group* is a
+/// `Candidate::Focusable`/`Container` -- an option's own grown hit area
+/// is not on any `Candidate` at all (confirmed at the source: neither
+/// `MinTarget` nor the `mouse_area` wrapping it register one of their
+/// own grown bounds, both just forward into their child's `operate`) --
+/// so this clicks the option's four corners instead of looking up its
+/// bounds, via `task140`'s own `option_anchor` technique.
+///
+/// **Probes a non-chosen option.** A click on the option already
+/// selected publishes nothing (`radio_group`'s own rule, confirmed by
+/// `task118_choice_and_switch`'s own finding) -- asserting against the
+/// chosen option here would make every corner look like a miss
+/// regardless of the hit area's real size, the same reason
+/// `a_choice_option_is_at_least_44_square` probes "Large", not the
+/// already-selected "Default". `is_expected` takes the whole message
+/// list (not one message) so a caller can also assert *which* message,
+/// catching a corner that lands on the next option of a horizontal
+/// group instead of the one under test.
+fn assert_option_floor(
+    view: iced::Element<'_, Message>,
+    window: Size,
+    what: &str,
+    label: &str,
+    is_expected: impl Fn(&[Message]) -> bool,
+) {
+    use crate::tests::task140_controls_are_at_least_44_square::messages_from_44_square_at_option;
+    let messages = messages_from_44_square_at_option(view, window, label);
+    assert_eq!(
+        messages.len(),
+        4,
+        "{what}: not every corner of a 44x44 square around the option {label:?} \
+         landed on it, got {messages:?}"
+    );
+    assert!(
+        is_expected(&messages),
+        "{what}: option {label:?} sent something other than expected: {messages:?}"
+    );
+}
+
 // ── Search, with a result ───────────────────────────────────────────────
 
 pub(crate) fn search_app(locale: Locale, scale: TextScale) -> OrbokApp {
@@ -511,21 +472,34 @@ fn the_search_page_with_a_result_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Search);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SearchButton)));
-            // The 44 px floor on this choice option is Task 140's own job
-            // now (`Target::Control`'s own doc comment explains why this
-            // matrix cannot measure it, since HANDOFF-066 follow-up §3) --
-            // presence and clipping, like every other label here.
             expect.push(label(tr(locale, MessageKey::SearchModeAuto)));
             expect.push(label("Quarterly report"));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                assert_matrix(
-                    app.view(),
-                    window,
-                    &format!("search+result, {locale:?}, {scale:?}, {window:?}"),
-                    &expect,
-                    &natural,
-                );
+                let what = format!("search+result, {locale:?}, {scale:?}, {window:?}");
+                assert_matrix(app.view(), window, &what, &expect, &natural);
+                // Review 339 §2.1: the search-mode choice's own 44 px
+                // floor, Default scale only (larger scales only grow a
+                // `radio_group` option further). "Auto" is chosen by
+                // default here, so "Exact" is probed instead -- not
+                // "Conceptual", disabled without a model
+                // (`search_app`'s default `SearchCapability::KeywordOnly`).
+                if scale == TextScale::Default {
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        tr(locale, MessageKey::SearchModeExact),
+                        |messages| {
+                            messages.iter().all(|m| {
+                                matches!(
+                                    m,
+                                    Message::SetSearchMode(orbok_search::SearchMode::Exact)
+                                )
+                            })
+                        },
+                    );
+                }
             }
         }
     }
@@ -572,22 +546,36 @@ fn the_search_page_with_one_folder_chosen_by_default_matrix() {
             expect.extend(sidebar_group_labels(locale));
             // "Documents" here is the folder chip (`removable_chip`,
             // Task 121's own 24 px floor, not this one); the scope
-            // choice beside it is a `components::choice` option -- its
-            // own 44 px floor is Task 140's job, not this matrix's (see
-            // `Target::Control`'s own doc comment).
+            // choice beside it is a `components::choice` option.
             expect.push(label("Documents"));
             expect.push(label(tr(locale, MessageKey::SearchScopeOnly)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                assert_matrix(
-                    app.view(),
-                    window,
-                    &format!(
-                        "search, one folder chosen by default, {locale:?}, {scale:?}, {window:?}"
-                    ),
-                    &expect,
-                    &natural,
-                );
+                let what =
+                    format!("search, one folder chosen by default, {locale:?}, {scale:?}, {window:?}");
+                assert_matrix(app.view(), window, &what, &expect, &natural);
+                // Review 339 §2.1: the search page's own "search-folder-scope"
+                // choice's 44 px floor. The fixture's folder covers
+                // subfolders, so "SearchScopeSubfolders" is chosen and
+                // "SearchScopeOnly" is probed instead.
+                if scale == TextScale::Default {
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        tr(locale, MessageKey::SearchScopeOnly),
+                        |messages| {
+                            messages.iter().all(|m| {
+                                matches!(
+                                    m,
+                                    Message::SearchScopeChanged(
+                                        crate::state::location::SearchFolderScope::FolderOnly
+                                    )
+                                )
+                            })
+                        },
+                    );
+                }
             }
         }
     }
@@ -648,20 +636,30 @@ fn the_search_page_with_two_folders_and_no_location_matrix() {
             expect.extend(sidebar_group_labels(locale));
             // Both are `components::choice` options here (no location
             // selected yet, so the existing-folders choice renders, not
-            // the chip); their own 44 px floor is Task 140's job, not
-            // this matrix's (see `Target::Control`'s own doc comment).
+            // the chip).
             expect.push(label("Documents"));
             expect.push(label("Projects"));
             expect.push(label(tr(locale, MessageKey::SearchFolderNotChosen)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                assert_matrix(
-                    app.view(),
-                    window,
-                    &format!("search, two folders, none chosen, {locale:?}, {scale:?}, {window:?}"),
-                    &expect,
-                    &natural,
-                );
+                let what = format!("search, two folders, none chosen, {locale:?}, {scale:?}, {window:?}");
+                assert_matrix(app.view(), window, &what, &expect, &natural);
+                // Review 339 §2.1: the existing-folders choice's own 44
+                // px floor. Nothing is chosen in this fixture, so both
+                // options are probed, not just one.
+                if scale == TextScale::Default {
+                    for (label_text, id) in [("Documents", "s1"), ("Projects", "s2")] {
+                        assert_option_floor(app.view(), window, &what, label_text, |messages| {
+                            messages.iter().all(|m| {
+                                matches!(
+                                    m,
+                                    Message::ExistingSearchFolderChosen(source_id)
+                                        if source_id.as_str() == id
+                                )
+                            })
+                        });
+                    }
+                }
             }
         }
     }
@@ -700,18 +698,28 @@ fn the_folders_page_matrix() {
             let mut expect = tab_bar_labels(locale, ViewId::Sources);
             expect.extend(sidebar_group_labels(locale));
             expect.push(label(tr(locale, MessageKey::SourcesAddFolder)));
-            // This choice option's own 44 px floor is Task 140's job, not
-            // this matrix's (see `Target::Control`'s own doc comment).
             expect.push(label(tr(locale, MessageKey::SearchScopeSubfolders)));
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                assert_matrix(
-                    app.view(),
-                    window,
-                    &format!("folders, {locale:?}, {scale:?}, {window:?}"),
-                    &expect,
-                    &natural,
-                );
+                let what = format!("folders, {locale:?}, {scale:?}, {window:?}");
+                assert_matrix(app.view(), window, &what, &expect, &natural);
+                // Review 339 §2.1: the per-source-card scope choice's own
+                // 44 px floor. The fixture's folder covers subfolders, so
+                // "SearchScopeSubfolders" is chosen and "SearchScopeOnly"
+                // (narrowing, Task 114) is probed instead.
+                if scale == TextScale::Default {
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        tr(locale, MessageKey::SearchScopeOnly),
+                        |messages| {
+                            messages
+                                .iter()
+                                .all(|m| matches!(m, Message::AskNarrowFolder(id) if id == "s1"))
+                        },
+                    );
+                }
             }
         }
     }
@@ -737,9 +745,7 @@ fn the_settings_page_matrix() {
             let app = settings_app(locale, scale);
             let mut expect = tab_bar_labels(locale, ViewId::Settings);
             expect.extend(sidebar_group_labels(locale));
-            // Every `components::choice` option's own 44 px floor is Task
-            // 140's job, not this matrix's (see `Target::Control`'s own
-            // doc comment) -- presence and clipping only, here.
+            expect.extend(Locale::ALL.iter().map(|l| label(l.display_name())));
             let choice_label = |key: MessageKey| label(tr(locale, key));
             expect.extend(
                 crate::theme::Theme::ALL
@@ -762,13 +768,58 @@ fn the_settings_page_matrix() {
             }
             let natural = natural_widths(app.view(), &expect);
             for window in window_sizes() {
-                assert_matrix(
-                    app.view(),
-                    window,
-                    &format!("settings, {locale:?}, {scale:?}, {window:?}"),
-                    &expect,
-                    &natural,
-                );
+                let what = format!("settings, {locale:?}, {scale:?}, {window:?}");
+                assert_matrix(app.view(), window, &what, &expect, &natural);
+                // Review 339 §2.1: every Settings choice's own 44 px
+                // floor, Default scale only (as the switches above).
+                // Each probes an option that is not the one currently
+                // chosen (`locale`/`scale` themselves, or the default
+                // theme): the already-chosen option publishes nothing.
+                if scale == TextScale::Default {
+                    let other_locale = Locale::ALL
+                        .iter()
+                        .copied()
+                        .find(|&l| l != locale)
+                        .expect("Locale::ALL has more than one locale");
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        other_locale.display_name(),
+                        |messages| {
+                            messages
+                                .iter()
+                                .all(|m| matches!(m, Message::SetLocale(l) if *l == other_locale))
+                        },
+                    );
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        tr(locale, crate::theme::Theme::Dark.label_key()),
+                        |messages| {
+                            messages.iter().all(|m| {
+                                matches!(m, Message::SetTheme(crate::theme::Theme::Dark))
+                            })
+                        },
+                    );
+                    let other_scale = TextScale::ALL
+                        .iter()
+                        .copied()
+                        .find(|&s| s != scale)
+                        .expect("TextScale::ALL has more than one scale");
+                    assert_option_floor(
+                        app.view(),
+                        window,
+                        &what,
+                        tr(locale, other_scale.label_key()),
+                        |messages| {
+                            messages
+                                .iter()
+                                .all(|m| matches!(m, Message::SetTextScale(s) if *s == other_scale))
+                        },
+                    );
+                }
             }
         }
     }

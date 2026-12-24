@@ -300,7 +300,7 @@ pub fn text_input_style(
     let t = tokens.clone();
     move |_theme, status| {
         let border_color = match status {
-            iced::widget::text_input::Status::Focused { .. } => t.focus.ring_color,
+            iced::widget::text_input::Status::Focused { .. } => t.palette.focus,
             _ => t.palette.border,
         };
         iced::widget::text_input::Style {
@@ -390,15 +390,18 @@ pub fn status_badge<'a>(
 
 // ── Cards ─────────────────────────────────────────────────────────────────
 
-/// A card with the selected-state ring driven by `tokens.focus`
-/// (RFC-034 §2.4.7, Task 031) rather than snora's own fixed
-/// `card::selected` accent border. `card::selected` takes only `&Tokens`
-/// — no parameter for a caller-supplied border — so this mirrors its
-/// exact non-border styling
+/// A card with the selected-state ring driven by `tokens.focus`/
+/// `tokens.palette.focus` (RFC-034 §2.4.7, Task 031; HANDOFF-066
+/// follow-up §3, snora 0.75 -- the ring's colour moved from
+/// `focus.ring_color`, deprecated and no longer drawn, to
+/// `palette.focus`) rather than snora's own fixed `card::selected`
+/// accent border. `card::selected` takes only `&Tokens` — no parameter
+/// for a caller-supplied border — so this mirrors its exact non-border
+/// styling
 /// (`snora-style::container::card_selected`: `surface` background,
 /// `radius.lg`, default shadow, primary text colour, `md` padding) and
-/// substitutes only the border, reading `ring_color`/`ring_width` from
-/// `tokens.focus` instead of a hardcoded `accent`/`2.0`. This is why the
+/// substitutes only the border, reading `palette.focus`/`focus.ring_width`
+/// instead of a hardcoded `accent`/`2.0`. This is why the
 /// high-contrast presets now render correctly: they widen the ring
 /// `2.0 -> 3.0` and change its colour, a distinction `card::selected`'s
 /// fixed border cannot express.
@@ -435,7 +438,7 @@ pub(crate) fn selection_ring_style(tokens: &Tokens) -> iced::widget::container::
         background: Some(to_iced_color(tokens.palette.surface).into()),
         border: Border::default()
             .rounded(tokens.radius.lg)
-            .color(to_iced_color(tokens.focus.ring_color))
+            .color(to_iced_color(tokens.palette.focus))
             .width(tokens.focus.ring_width),
         shadow: Shadow::default(),
         snap: true,
@@ -462,6 +465,10 @@ pub fn result_card<'a>(
     show_advanced: bool,
     is_selected: bool,
     on_select: Message,
+    // HANDOFF-066 follow-up §1, Review 339 §2.3: the row's own key (the
+    // result's own `canonical_path`, stable across a re-render -- not
+    // its place in the list, which changes if results reorder).
+    canonical_path: &'a str,
 ) -> Element<'a, Message> {
     let shown_badges: Vec<MatchBadge> = if show_advanced {
         badges.to_vec()
@@ -549,6 +556,7 @@ pub fn result_card<'a>(
     snora::control(inner, direction())
         .on_press(on_select)
         .style(|_t, _s| iced::widget::button::Style::default())
+        .id(format!("result-{canonical_path:?}"))
         .into()
 }
 
@@ -586,13 +594,29 @@ pub fn source_card<'a>(
     is_selected: bool,
     remove_label: &'a str,
     on_remove: Message,
+    // HANDOFF-066 follow-up §1, Review 339 §2.3: the row's own key, for
+    // the refresh/remove buttons' stable ids below -- this card's own
+    // `coverage` choice already carries one built from it
+    // (`format!("source-scope-{source_id}")`, the caller's own job,
+    // since it also knows the choice's messages).
+    source_id: &'a str,
 ) -> Element<'a, Message> {
     let mut actions = hrow![text(status_label.to_string()).size(theme::meta_s(tokens, sc))]
         .spacing(tokens.spacing.sm);
     if let Some((label, on_refresh)) = refresh_action {
-        actions = actions.push(secondary(snora_tokens, label, Some(on_refresh)));
+        actions = actions.push(secondary_with_id(
+            snora_tokens,
+            label,
+            Some(on_refresh),
+            format!("source-refresh-{source_id}"),
+        ));
     }
-    actions = actions.push(danger(snora_tokens, remove_label, Some(on_remove)));
+    actions = actions.push(danger_with_id(
+        snora_tokens,
+        remove_label,
+        Some(on_remove),
+        format!("source-remove-{source_id}"),
+    ));
 
     let mut body = column![
         // Task 140 §4: a folder card's own name is a card title -- semibold.
@@ -663,6 +687,23 @@ pub fn secondary<'a>(
     snora::design::button::secondary_maybe(tokens.for_snora_widget(), label, on, direction()).into()
 }
 
+/// [`secondary`], with a stable id (HANDOFF-066 follow-up §1, Review 339
+/// §2.3): for a button that repeats once per row on a page whose rows
+/// arrive, leave or move (a folder card's "Prepare again"/"Check
+/// again") -- made from the row's own key, not its place, so focus
+/// stays on it across a re-render (snora 0.70 §1, `Button::id`'s own
+/// doc comment).
+pub fn secondary_with_id<'a>(
+    tokens: &theme::SnoraTokens,
+    label: &str,
+    on: Option<Message>,
+    id: impl Into<iced::widget::Id>,
+) -> Element<'a, Message> {
+    snora::design::button::secondary_maybe(tokens.for_snora_widget(), label, on, direction())
+        .id(id.into())
+        .into()
+}
+
 pub fn ghost<'a>(
     tokens: &theme::SnoraTokens,
     label: &str,
@@ -709,6 +750,19 @@ pub fn danger<'a>(
     on: Option<Message>,
 ) -> Element<'a, Message> {
     snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on, direction()).into()
+}
+
+/// [`danger`], with a stable id -- see [`secondary_with_id`]'s own doc
+/// comment.
+pub fn danger_with_id<'a>(
+    tokens: &theme::SnoraTokens,
+    label: &str,
+    on: Option<Message>,
+    id: impl Into<iced::widget::Id>,
+) -> Element<'a, Message> {
+    snora::design::button::danger_maybe(tokens.for_snora_widget(), label, on, direction())
+        .id(id.into())
+        .into()
 }
 
 /// An icon + label button using the primary style.

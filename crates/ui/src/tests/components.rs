@@ -72,6 +72,7 @@ fn component_smoke_result_card() {
         false,
         false,
         Message::SelectResult(0),
+        "/home/user/My document.md",
     );
     // Selected card with no heading and empty badges.
     let _ = crate::components::result_card(
@@ -87,6 +88,7 @@ fn component_smoke_result_card() {
         false,
         true,
         Message::SelectResult(1),
+        "/docs/selected.pdf",
     );
 }
 
@@ -128,6 +130,7 @@ fn component_smoke_source_card() {
         false,
         "Remove from orbok",
         Message::AskRemoveSource("src-1".to_string()),
+        "src-1",
     );
     // Selected, exercising the same selection_ring path as result_card's
     // selected case above -- "both cards, not one" (Task 031 §2).
@@ -145,6 +148,7 @@ fn component_smoke_source_card() {
         true,
         "Remove from orbok",
         Message::AskRemoveSource("src-1".to_string()),
+        "src-1",
     );
     // RFC-037 §17.3 (Task 035): the Missing state's detail line.
     let _ = crate::components::source_card(
@@ -164,6 +168,7 @@ fn component_smoke_source_card() {
         false,
         "Remove from orbok",
         Message::AskRemoveSource("src-2".to_string()),
+        "src-2",
     );
 }
 
@@ -203,7 +208,8 @@ fn component_smoke_progress() {
 #[test]
 fn selection_ring_style_tracks_focus_tokens_not_constants() {
     use crate::components::selection_ring_style;
-    use snora::design::{Color, FocusTokens};
+    use snora::design::Color;
+    use snora::design::style::color::to_iced_color;
 
     let tokens = Tokens::light();
     let style = selection_ring_style(&tokens);
@@ -211,16 +217,30 @@ fn selection_ring_style_tracks_focus_tokens_not_constants() {
         style.border.width, tokens.focus.ring_width,
         "border width must read tokens.focus.ring_width"
     );
+    assert_eq!(
+        style.border.color,
+        to_iced_color(tokens.palette.focus),
+        "border color must read tokens.palette.focus (snora 0.75 -- the ring's \
+         colour moved off `focus.ring_color`, no longer drawn)"
+    );
 
-    // `Tokens` is `#[non_exhaustive]`: struct-literal update syntax does
-    // not compile outside its own crate. Mutate a clone's field instead,
-    // matching the pattern `Tokens`'s own doc comment shows.
+    // `Tokens`/`Palette` are `#[non_exhaustive]`: struct-literal update
+    // syntax does not compile outside their own crate. Mutate a clone's
+    // fields instead -- `FocusTokens::new` is deprecated since 0.75 for
+    // exactly this reason (its own note: "copy a preset's `focus` and
+    // set its fields").
     let mut mutated = tokens.clone();
-    mutated.focus = FocusTokens::new(9.0, 2.0, Color::rgb(1.0, 0.0, 0.0));
+    mutated.focus.ring_width = 9.0;
+    mutated.palette.focus = Color::rgb(1.0, 0.0, 0.0);
     let mutated_style = selection_ring_style(&mutated);
     assert_eq!(
         mutated_style.border.width, 9.0,
         "border width must follow a mutated Tokens.focus, not a hardcoded 2.0"
+    );
+    assert_eq!(
+        mutated_style.border.color,
+        to_iced_color(Color::rgb(1.0, 0.0, 0.0)),
+        "border color must follow a mutated Tokens.palette.focus, not a hardcoded colour"
     );
 }
 
