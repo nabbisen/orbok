@@ -3,7 +3,8 @@
 **Project:** orbok\
 **RFC:** 068\
 **Title:** One tag publishes everywhere\
-**Status:** Proposed\
+**Status:** Accepted\
+**Accepted:** 2026-12-26 by the project owner. The tag-only environment rule is authorized, and trusted publishing is configured by the owner for all 11 crates (Owner Task 012)\
 **Date:** 2026-12-26\
 **Author:** the architect\
 **Related RFCs:** RFC-017 (packaging and distribution); RFC-051 (the reviewed source archive); RFC-065 (Flathub, and its Amendment 3: the Flatpak built on CI); RFC-067 (dependency licences and sources)\

@@ -114,4 +114,4 @@ project holds excludes the cost the application pays on every search.
 
 | RFC | Handoff | Theme |
 |-----|---------|-------|
-| 068 | HANDOFF-068-one-tag-publishes-everywhere | `release.yml`: one pushed tag checks, then publishes the GitHub Release, the crates by trusted publishing, and the MSIX to the Store; dry runs on `workflow_dispatch`; a structural test with mutations. **Starts after the owner accepts RFC-068** |
+| 068 | HANDOFF-068-one-tag-publishes-everywhere | `release.yml`: one pushed tag checks, then publishes the GitHub Release, the crates by trusted publishing, and the MSIX to the Store; dry runs on `workflow_dispatch`; a structural test with mutations. accepted 2026-12-26; open |

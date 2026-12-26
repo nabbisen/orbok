@@ -84,6 +84,7 @@ may start" a checked state rather than an implicit convention.
 | 065 | [orbok on Flathub](accepted/065-flatpak-on-flathub.md) | Accepted 2026-10-21, amended 2026-10-27 and **2026-11-22: the AUR is dropped, Flathub is orbok's Linux channel** (Amendment 2; deferral lifted) — done: the shared app ID (Task 137 §1), the AppStream metadata, a never-submitted test build, picked document-portal paths resolved to real paths (Task 139). Next: the AUR's removal (Task 152), the sandbox measurements (Task 153), then the owner's submission |
 | 066 | [Easy to Read, Easy to Use](done/066-easy-to-read-easy-to-use.md) | Implemented (0.32.0) — closed 2026-12-15 (Tasks 140, 151, 158): named sidebar items, text up to ×2.0 offered on the first screen, 7:1 text in every preset, 44 px controls, underlined links, semibold headings, every control reachable by keyboard, a 550 px minimum window. Closure record: [closures/066](closures/066-easy-to-read-easy-to-use.md) |
 | 067 | [Dependency Licences and Sources](accepted/067-dependency-licences-and-sources.md) | Accepted 2026-12-02 — orbok stays Apache-2.0; dependencies: permissive licences and MPL-2.0, never GPL or LGPL; crates.io only; enforced by `cargo-deny` in CI (HANDOFF-067) — implemented on `main` (`4dd59d7`), accepted 2026-12-02; ships with the release after 0.32.0, then the closure record |
+| 068 | [One Tag Publishes Everywhere](accepted/068-one-tag-publishes-everywhere.md) | Accepted 2026-12-26 — a pushed `X.Y.Z` tag checks, then publishes the GitHub Release, the 11 crates by trusted publishing (configured by the owner), and the MSIX to the Microsoft Store; a manual run is a dry run (HANDOFF-068) |
 
 ## Proposed
 
@@ -95,7 +96,6 @@ may start" a checked state rather than an implicit convention.
 | 028 | [Plugin Extractor Architecture](proposed/028-plugin-extractor-architecture.md) | **Parked** — interface only; the extensibility stance is undecided |
 | 010 | [Optional Local Reranking](proposed/010-optional-local-reranking.md) | **Parked** since v0.4.0 — moved out of `done/` 2026-09-04 (RFC-060 §8, Task 040); the only implementation scored by passage length, not relevance, and had no production caller. Reopen when the p99 search-latency gate is met with one embedding model |
 | 047 | [v1.0.0 RC Evidence Collection and Review](proposed/047-v1-rc-evidence-collection.md) | Proposed |
-| 068 | [One Tag Publishes Everywhere](proposed/068-one-tag-publishes-everywhere.md) | Proposed 2026-12-26 — after omriss's pipeline: a pushed `X.Y.Z` tag checks, then publishes the GitHub Release, the 11 crates by trusted publishing, and the MSIX to the Microsoft Store; a manual run is a dry run; the owner's one act stays the authorization in words |
 
 
 **2026-09-01 — external audit; dispositions applied 2026-09-02.** An independent

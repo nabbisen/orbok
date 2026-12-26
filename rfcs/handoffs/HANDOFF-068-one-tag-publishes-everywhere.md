@@ -1,8 +1,8 @@
 # Implementation Handoff — RFC-068: One tag publishes everywhere
 
-**RFC:** [`../proposed/068-one-tag-publishes-everywhere.md`](../proposed/068-one-tag-publishes-everywhere.md)\
+**RFC:** [`../accepted/068-one-tag-publishes-everywhere.md`](../accepted/068-one-tag-publishes-everywhere.md)\
 **Written:** 2026-12-26, by the architect\
-**Starts when:** RFC-068 is accepted by the owner (Owner Task 012). Until then, do not start.\
+**Starts:** now. RFC-068 was accepted by the owner on 2026-12-26. Trusted publishing is configured for all 11 crates (Owner Task 012).\
 **Read first:** omriss's letter, `.git-exclude/upstream/omriss/receive/omriss-to-app-teams-release-pipeline-2026-12-24.md`, all of it. Its §4.5 and §6 are where the cost was paid.
 
 > **What you must not do in this task:**
