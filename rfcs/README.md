@@ -95,6 +95,7 @@ may start" a checked state rather than an implicit convention.
 | 028 | [Plugin Extractor Architecture](proposed/028-plugin-extractor-architecture.md) | **Parked** — interface only; the extensibility stance is undecided |
 | 010 | [Optional Local Reranking](proposed/010-optional-local-reranking.md) | **Parked** since v0.4.0 — moved out of `done/` 2026-09-04 (RFC-060 §8, Task 040); the only implementation scored by passage length, not relevance, and had no production caller. Reopen when the p99 search-latency gate is met with one embedding model |
 | 047 | [v1.0.0 RC Evidence Collection and Review](proposed/047-v1-rc-evidence-collection.md) | Proposed |
+| 068 | [One Tag Publishes Everywhere](proposed/068-one-tag-publishes-everywhere.md) | Proposed 2026-12-26 — after omriss's pipeline: a pushed `X.Y.Z` tag checks, then publishes the GitHub Release, the 11 crates by trusted publishing, and the MSIX to the Microsoft Store; a manual run is a dry run; the owner's one act stays the authorization in words |
 
 
 **2026-09-01 — external audit; dispositions applied 2026-09-02.** An independent

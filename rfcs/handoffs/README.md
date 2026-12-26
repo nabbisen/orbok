@@ -111,3 +111,7 @@ constructs its search service outside its own timing loop, so every number the
 project holds excludes the cost the application pays on every search.
 
 **Added 2026-11-30:** from RFC-065 and RFC-066 on, a dev-team task that implements an RFC lives here as its handoff (the owner's instruction, 2026-11-30). Release, advisory and other volatile work stays outside `rfcs/`.
+
+| RFC | Handoff | Theme |
+|-----|---------|-------|
+| 068 | HANDOFF-068-one-tag-publishes-everywhere | `release.yml`: one pushed tag checks, then publishes the GitHub Release, the crates by trusted publishing, and the MSIX to the Store; dry runs on `workflow_dispatch`; a structural test with mutations. **Starts after the owner accepts RFC-068** |
