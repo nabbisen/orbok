@@ -84,7 +84,9 @@ For each adapted file:
 - **The script tests** on Linux and `windows-latest`.
 - **`release-checks.yml`'s candidate commit** readable by `verify`, shown by a dry run that finds the latest rehearsal.
 
-## §6 Not yours: the architect's, after acceptance
+## §6 Not yours: the architect's (done 2026-12-26)
+
+**Done:** the tag-only rule is on all three environments, and the probe (run `51955992006`) showed all three refusing a branch. Every trace of it is removed. The architect still reads the environments back before each tag. The text below is kept as the record.
 
 - **The tag-only rule** on `github-release`, `crates-io` and `microsoft-store`. The first two are created at the same time, so that no job ever names an environment that does not exist.
 - **The probe on `0.0.0-env-probe`**, then removing every trace of it.
