@@ -97,6 +97,7 @@ pub(crate) fn iced_test_guard() -> MutexGuard<'static, ()> {
 /// still 450 (Task 148's own pre-raise value) after the layout matrix's
 /// was raised to 550.
 pub(crate) const NARROW: iced::Size = iced::Size::new(550.0, 1400.0);
+mod flatpak_screenshots;
 mod task118_choice_and_switch;
 mod task121_folder_chip;
 mod task122_model_folder_button;
