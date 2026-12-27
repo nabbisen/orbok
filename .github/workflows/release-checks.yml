@@ -8,6 +8,11 @@
 # `.github/workflows/` holds before relying on it), so this file must
 # never start itself as a side effect of publishing one.
 name: Release checks
+# HANDOFF-068 §1's `verify` job finds "a successful release-checks.yml
+# run for the same commit" through the API, which has no other field
+# naming the dispatch's own `candidate_commit` input -- the run's own
+# name is where that commit becomes machine-readable.
+run-name: "Release checks @ ${{ inputs.candidate_commit || github.sha }}"
 
 on:
   workflow_dispatch:
