@@ -86,4 +86,36 @@ ignore = [
     # without the other -- check both on every ashpd/rfd/iced upgrade, not
     # just one of them.
     "RUSTSEC-2026-0370", "RUSTSEC-2026-0371", "RUSTSEC-2026-0372",
+
+    # ── zbus 5.16.0 -- "A message with an unknown header field can cut a
+    #    program off from D-Bus" (denial-of-service, CVSS 5.5 medium,
+    #    published 2026-12-26). Added 2026-12-27.
+    #
+    # Same two paths, same blocker, as the RUSTSEC-2026-0370/0371/0372
+    # entry just above -- ashpd (via rfd) and mundy (via iced_winit's
+    # `linux-theme-detection`, and snora's opt-in `system-appearance`)
+    # both resolve to this same `zbus` 5.16.0. Re-checked here, not
+    # assumed from the older entry: ashpd has since moved to zbus 6
+    # (0.14.3 requires `zbus = "^6.0.0"`, confirmed against crates.io's
+    # own dependency API), but mundy has not (0.2.3, still its newest
+    # release, requires `zbus = "^5.0.0"`) -- so this `zbus` 5.16.0 stays
+    # in the lockfile regardless of an `rfd`/`ashpd` bump, pulled by
+    # mundy alone, until mundy itself moves.
+    #
+    # Not reachable in any way that matters here: the advisory is a
+    # local peer on the session/system bus sending one message with an
+    # unrecognized header field, which stops *that connection* reading
+    # further messages -- a problem for a long-running D-Bus *service*
+    # answering calls on a well-known name. Both of orbok's own zbus
+    # call sites are one-shot client reads on a connection orbok opens
+    # itself (ashpd's FileChooser-portal probe; mundy's theme-preference
+    # read) -- neither exposes a name or keeps a call loop other peers
+    # depend on, and orbok is already built to run correctly with no
+    # answer at all ("Until your system answers, orbok uses Light",
+    # docs/src/intermediate/settings.md).
+    #
+    # REMOVE WHEN: both paths have moved to zbus >= 6.0.0 -- same
+    # condition as RUSTSEC-2026-0370/0371/0372 above; check both blocks
+    # together on every ashpd/rfd/mundy/iced upgrade.
+    "RUSTSEC-2026-0724",
 ]
