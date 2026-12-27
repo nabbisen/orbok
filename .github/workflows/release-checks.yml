@@ -265,6 +265,7 @@ jobs:
       archive_sha256: ${{ steps.archive.outputs.sha256 }}
       sources_sha256: ${{ steps.sources.outputs.sha256 }}
       generator_commit: ${{ steps.sources.outputs.generator_commit }}
+      release_date_check: ${{ steps.release_date.outputs.summary }}
     steps:
       - name: resolve the candidate commit
         id: candidate
@@ -289,7 +290,14 @@ jobs:
       # HANDOFF-065 §3 item 6: "at release time, not on every change" --
       # this job only runs on dispatch, never on every push, which is
       # exactly the distinction §1's fast-gate checks do not need to make.
+      # Evidence only (item 7): a stale date is reported in the summary,
+      # not a reason to skip the build+lint evidence below -- this job
+      # is also the one way to rehearse that evidence between releases.
+      # A missing release entry for the workspace's own version is a
+      # different, worse problem (a malformed metainfo, not a timing
+      # question) and still stops the job.
       - name: the metainfo's newest release date is within 3 days of the candidate commit
+        id: release_date
         run: |
           set -euo pipefail
           version="$(awk '
@@ -305,11 +313,13 @@ jobs:
           commit_date="$(git show -s --format=%cd --date=short "${{ steps.candidate.outputs.sha }}")"
           diff_days=$(( ($(date -u -d "$commit_date" +%s) - $(date -u -d "$release_date" +%s)) / 86400 ))
           abs_days=${diff_days#-}
-          echo "Candidate commit date: $commit_date -- metainfo release date: $release_date -- $diff_days day(s)"
+          summary="metainfo release date $release_date vs. candidate commit date $commit_date: $diff_days day(s)"
+          echo "$summary"
           if [ "$abs_days" -gt 3 ]; then
-            echo "::error::$metainfo's newest release date ($release_date) is $diff_days day(s) from the candidate commit's own date ($commit_date) -- must be within 3" >&2
-            exit 1
+            summary="$summary -- WARNING: outside the 3-day window (fine between releases; check before tagging)"
+            echo "::warning::$summary"
           fi
+          echo "summary=$summary" >> "$GITHUB_OUTPUT"
 
       - name: build the release archive (RFC-051)
         id: archive
@@ -453,6 +463,7 @@ jobs:
             echo "Archive sha256: ${{ needs.flathub-prepare.outputs.archive_sha256 }}"
             echo "cargo-sources.json sha256: ${{ needs.flathub-prepare.outputs.sources_sha256 }}"
             echo "Generator commit: ${{ needs.flathub-prepare.outputs.generator_commit }}"
+            echo "Release date check: ${{ needs.flathub-prepare.outputs.release_date_check }}"
             echo "Runtime: org.freedesktop.Platform//26.08, rust-stable SDK extension"
             echo "rustc: ${{ steps.toolchain.outputs.rustc }}"
             echo "Build result: ${{ steps.build.outcome }}"
