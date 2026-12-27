@@ -326,12 +326,78 @@ id, name, version, and dimension.
       testing.md`'s own "When the expensive checks run"); dispatching this
       workflow is how they run, not a local pass through `.git-exclude/
       tools/cool-run.sh` — local only when CI genuinely cannot (`testing.md`)
-- [ ] **After tagging and the GitHub release:** Store — run the "Publish to
-      the Microsoft Store" guide below
+- [ ] **After tagging:** the tag push runs `release.yml` (see "Publish
+      everything from one tag" below), which publishes the GitHub
+      release, the crates, and — once `STORE_PUBLISH` is `true` — the
+      Store submission. Fall back to the by-hand crates.io/Store
+      sections below only if that workflow cannot run
 
 ---
 
-## Publish to crates.io (RFC-017 §6a)
+## Publish everything from one tag (RFC-068, HANDOFF-068)
+
+**The owner's one act stays the same: authorizing the version in
+words** (an Owner Task, e.g. "authorize 0.33.0"). Nothing is typed,
+uploaded or clicked by anyone after the tag.
+
+What the architect does, each release:
+
+1. Confirm the checklist above (Packaging Checklist) and dispatch
+   `release-checks.yml` for the release commit, as already required.
+2. Write the owner's authorization into an **annotated** tag's own
+   message, as a line reading exactly
+   `Authorized: <date> (Owner Task <N>)`.
+3. Push the tag, `X.Y.Z`, matching the workspace version.
+
+That push runs `.github/workflows/release.yml`, which:
+
+1. **Verifies** the tag equals the workspace version, the Store
+   manifest and the Linux metainfo's newest `<release>`; the tag is
+   annotated, authorized, and an ancestor of `main`; the CHANGELOG has
+   the version's dated section; and a successful `release-checks.yml`
+   run exists for the exact tagged commit.
+2. **Builds** the reviewed source archive (`scripts/package.sh` +
+   `verify-release-archive.sh`) and the Windows MSIX, as artifacts.
+3. **Publishes**, in order: the GitHub Release (title is the bare
+   version, notes from the CHANGELOG section, archive + `.sha256`
+   attached); the 11 crates to crates.io, by trusted publishing (no
+   token stored anywhere, `scripts/publish-crates.sh`); the Microsoft
+   Store submission, with "What's new" set from the release
+   (`scripts/store-release-notes.sh`) — **only once the repository
+   variable `STORE_PUBLISH` is `true`**, which the owner sets after the
+   first green dry run.
+
+A manual run of the same workflow (`workflow_dispatch`) is always a dry
+run: every job that needs no secret runs for real (so `verify`,
+`archive` and `msix` are genuinely exercised on `main`); `store-check`
+and every publishing job are skipped by the event, never attempted.
+
+A failed or partial release is safe to rerun: every publishing job
+skips what already exists (the GitHub Release, each crate already on
+crates.io) rather than erroring, so a tag that failed partway through
+can simply be re-dispatched once the cause is fixed.
+
+A CI test, `scripts/check-release-workflow.py` (run at the fast gate,
+with its own mutation suite `scripts/check-release-workflow.test.py`),
+parses `release.yml` with a real YAML parser and fails if a later edit
+loosens the trigger, the job order, the one `id-token: write`, or any
+of RFC-068 §3.6's other rules.
+
+**Flathub stays the owner's by hand** (RFC-065 §3.5, §9) — this
+workflow writes nothing to Flathub. Its `flathub-evidence` job never
+blocks a release either way.
+
+**The sections below (crates.io, the Microsoft Store) are the
+fallback** for when `release.yml` cannot run — still accurate, still
+tested, kept only in case the workflow itself is ever unavailable.
+
+---
+
+## Publish to crates.io (fallback — RFC-017 §6a)
+
+**Fallback only.** `release.yml`'s `crates` job (above) does this on
+every tagged release; use this section by hand only if that workflow
+cannot run.
 
 **A separate step from everything above, and it happens after all of
 it.** Task 089's origin: crates.io sat at 0.24.0 while 0.25.0 and 0.26.0
@@ -510,7 +576,12 @@ compare against RFC-065 §3.2's six, exactly.
 
 Uninstalls the test app and removes its own data folder.
 
-## Publish to the Microsoft Store (by hand, on Windows)
+## Publish to the Microsoft Store (fallback — by hand, on Windows)
+
+**Fallback only.** `release.yml`'s `store-check` and `publish` jobs
+(see "Publish everything from one tag" above) do this on every tagged
+release once `STORE_PUBLISH` is `true`; use this section by hand only
+if that workflow cannot run.
 
 **Manual — no `store-submit.yml`-style workflow exists for this project**
 (Task 129's own scope: CI automation for either channel is excluded for
