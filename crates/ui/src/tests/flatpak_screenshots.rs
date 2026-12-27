@@ -118,6 +118,18 @@ fn search_by_meaning_app() -> OrbokApp {
             badges: vec![],
             trust: ResultTrustDisplay::default(),
         },
+        // The metainfo's own caption for this scene ("...and a Japanese
+        // document too") names this result specifically -- keep it true.
+        SearchResultDisplay {
+            display_path: "Trips/京都の秋旅行.md".into(),
+            canonical_path: "/home/user/Documents/Trips/京都の秋旅行.md".into(),
+            title: Some("京都の秋旅行".into()),
+            heading_path: None,
+            snippet: Some("紅葉の見頃の十一月下旬に、京都で三日間過ごす計画です。".into()),
+            keyword_rank: 3,
+            badges: vec![],
+            trust: ResultTrustDisplay::default(),
+        },
     ]));
     OrbokApp::with_state(state)
 }
