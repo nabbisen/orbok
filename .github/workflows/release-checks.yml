@@ -434,15 +434,24 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         run: |
           set -euo pipefail
+          out_dir="$(pwd)"
           lint() {
+            # `flatpak-builder-lint manifest`'s own `show_manifest()` shells
+            # out to `flatpak-builder --show-manifest`, which creates a
+            # `.flatpak-builder` state-dir relative to *its* cwd -- run
+            # from flathub-build/ (writable; the build step already wrote
+            # its own state-dir there), not the checkout root (not
+            # writable by this container's user, confirmed by the first
+            # real rehearsal run failing exactly this way).
+            #
             # exit 1 only means "errors" is non-empty (cli.py's own
             # `main()`) -- never let that stop this step before both
             # checks have run and both JSON files are written.
-            flatpak run --command=flatpak-builder-lint org.flatpak.Builder "$1" "$2" \
-              >"$3" 2>&1 || true
+            (cd flathub-build && flatpak run --command=flatpak-builder-lint org.flatpak.Builder "$1" "$2") \
+              >"$out_dir/$3" 2>&1 || true
           }
-          lint manifest flathub-build/io.github.nabbisen.orbok.yml flathub-manifest-lint.json
-          lint repo flathub-build/repo flathub-repo-lint.json
+          lint manifest io.github.nabbisen.orbok.yml flathub-manifest-lint.json
+          lint repo repo flathub-repo-lint.json
           cat flathub-manifest-lint.json
           cat flathub-repo-lint.json
           if python3 packaging/flatpak/compare-lint-findings.py packaging/flatpak/lint-expected.txt \

@@ -1,26 +1,37 @@
 # packaging/flatpak/lint-expected.txt — HANDOFF-065 §3 item 4: findings
-# `flatpak-builder-lint` (ghcr.io/flathub/flatpak-builder-lint, pinned by
-# digest in release-checks.yml) is allowed to report against the test
-# manifest and its built repo, without failing the rehearsal job. One
+# `flatpak-builder-lint` (Flathub's own `org.flatpak.Builder`, installed
+# from the `flathub` remote already configured in the pinned
+# freedesktop-26.08 container release-checks.yml builds in) is allowed to
+# report against the test manifest and its built repo, without failing
+# the rehearsal job. One
 # code per line; everything after a `#` is that line's own reason, kept
 # for a reader, never read back by compare-lint-findings.py. A finding
 # not on this list fails the job; a line here that did not appear this
 # run is reported, not failed, on its own (a person decides whether to
 # remove it).
 #
-# Empty today, checked rather than assumed: `flatpak-builder-lint
-# manifest` run directly (org.flatpak.Builder, installed locally) against
-# the real test manifest, with a real cargo-sources.json and a real
-# archive placed beside it (so the manifest's own source entries resolve,
-# not a bare syntax check) -- zero findings, exit 0. Read every line of
+# The manifest check itself is clean, checked rather than assumed:
+# `flatpak-builder-lint manifest` run directly (org.flatpak.Builder,
+# installed locally) against the real test manifest, with a real
+# cargo-sources.json and a real archive placed beside it (so the
+# manifest's own source entries resolve, not a bare syntax check) --
+# zero findings, exit 0. Read every line of
 # flatpak_builder_lint/checks/finish_args.py that mentions "home" --
 # RFC-065's own "the home:ro exception first" names a Flathub *review*
 # concern (the owner's written exception request to Flathub's human
 # reviewers, RFC-065 §3.5.1/§121), not a finding this tool's current
 # version emits for a lone `--filesystem=home:ro`; no such code exists to
-# pre-seed here. The "repo" check (which needs a real built OSTree repo,
-# not run locally -- HANDOFF-065's own "No local Flatpak build is needed
-# for this task") may still surface something this manifest-only check
-# cannot reach; the first real release-checks.yml run is where that
-# shows up. Add lines here, each with its reason, once it does -- do not
-# guess ahead of a real run.
+# pre-seed here.
+#
+# The two lines below are real findings from the "repo" check (which
+# needs a real built OSTree repo -- not run locally, per HANDOFF-065's
+# "No local Flatpak build is needed for this task"), first seen in
+# release-checks.yml run 52133087559 (2026-12-28), confirmed by reading
+# flatpak_builder_lint/checks/screenshots.py: both findings come from
+# `should_skip_mirror_check()`, which only skips when the lint runs
+# *inside Flathub's own CI pipeline* (`config.is_flathub_pipeline()`).
+# This rehearsal runs outside that pipeline, so the check always fires
+# here, for any unpublished manifest -- not something this task, or any
+# rehearsal before the first real Flathub submission, can resolve.
+appstream-screenshots-not-mirrored-in-ostree # screenshots are mirrored to dl.flathub.org/media only once Flathub's own pipeline processes a real submission; the test manifest is "never submitted" (RFC-065 §9)
+appstream-external-screenshot-url # same cause as the line above -- the metainfo's screenshot URLs point at raw.githubusercontent.com until Flathub mirrors them
