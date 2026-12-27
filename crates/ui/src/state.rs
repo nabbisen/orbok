@@ -974,13 +974,6 @@ pub enum Message {
     SelectNextSource,
     /// Move source selection up (Arrow Up, when not typing, Sources view).
     SelectPrevSource,
-    /// Move keyboard focus to the next focusable widget (`Tab`) -- RFC-034
-    /// §2.1.1 (Task 024). Reaches text inputs only: `button` does not
-    /// implement `Focusable` in iced 0.14, so this cannot reach the 37
-    /// button sites this task otherwise binds directly.
-    FocusNext,
-    /// Move keyboard focus to the previous focusable widget (`Shift+Tab`).
-    FocusPrevious,
     /// Task 081: ask for a fresh measurement -- the "Calculate now" button,
     /// switching to the Storage view, and (`main.rs`) after any cleanup
     /// action or a reset succeeds. Dispatches the real measurement off the
@@ -1608,10 +1601,6 @@ impl AppState {
                     });
                 }
             }
-            // RFC-034 (Task 024): the actual focus movement is an iced
-            // Task, issued by `orbok` (see `FocusSearch`'s own comment
-            // for why this split exists); nothing in `AppState` changes.
-            Message::FocusNext | Message::FocusPrevious => {}
             // Task 081: `main.rs` runs the real measurement (a catalog/
             // cache read, off the update thread) and dispatches this
             // request itself; the reducer only marks the request as sent,

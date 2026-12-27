@@ -177,35 +177,31 @@ fn key_map_view_shortcuts() {
     }
 }
 
-// RFC-034 §2.1.1 / Task 024 §3.1: Tab/Shift+Tab issue the focus-movement
-// intent regardless of typing state -- moving focus while inside a text
-// input is exactly what Tab is for. The doc comment that used to claim
-// iced handles Tab itself is gone; this is why: it did not.
+// snora 0.77 (RFC-161): `render` now answers Tab and Shift+Tab itself, and
+// `key_to_message` must return `None` for both -- orbok's own
+// `iced::keyboard::listen()` subscription only ever hears a key no widget
+// captured, so if this map still produced `Message::FocusNext`/
+// `FocusPrevious` here, a real key press would move focus twice (once
+// inside the view, once from this map). `crates/ui/src/tests/
+// keyboard_reachability.rs`'s `tab_is_captured_by_the_view_itself` and
+// `startup_failure_s_tab_is_captured_by_answer_tab` prove the other half:
+// that the view really does take the key.
 #[test]
-fn key_map_tab_focus() {
+fn key_map_tab_does_nothing() {
     let none = Modifiers::default();
     let shift = Modifiers::SHIFT;
 
     assert!(
-        matches!(
-            key_to_message(&Key::Named(Named::Tab), none, &ctx(false)),
-            Some(Message::FocusNext)
-        ),
-        "Tab → FocusNext"
+        key_to_message(&Key::Named(Named::Tab), none, &ctx(false)).is_none(),
+        "Tab must reach the view, not this map"
     );
     assert!(
-        matches!(
-            key_to_message(&Key::Named(Named::Tab), shift, &ctx(false)),
-            Some(Message::FocusPrevious)
-        ),
-        "Shift+Tab → FocusPrevious"
+        key_to_message(&Key::Named(Named::Tab), shift, &ctx(false)).is_none(),
+        "Shift+Tab must reach the view, not this map"
     );
     assert!(
-        matches!(
-            key_to_message(&Key::Named(Named::Tab), none, &ctx(true)),
-            Some(Message::FocusNext)
-        ),
-        "Tab while typing must still move focus, not be swallowed"
+        key_to_message(&Key::Named(Named::Tab), none, &ctx(true)).is_none(),
+        "Tab while typing must still reach the view, not this map"
     );
 }
 

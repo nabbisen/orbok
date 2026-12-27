@@ -242,6 +242,32 @@ fix was a binding map first and a focus-target problem second).
    snora's own radio group ships for every one of its callers, not an
    orbok-specific per-option Tab scheme.
 
+**Superseded 2026-12-27 (HANDOFF-066 follow-up, snora 0.77, RFC-161).**
+Item 2 above is now only the record of how Tab worked from Task 151 until
+this date, not current behaviour. `render` (`crates/ui/src/shell.rs`,
+the whole main window) answers Tab and Shift+Tab itself now, walking the
+same focus targets in the same order `traverse`'s operation used to:
+snora's own `render` took over the move this task wired by hand. orbok
+deleted its own wiring rather than keep it alongside snora's (it would
+have moved focus twice, once inside `render`, once from the now-dead
+`Message::FocusNext`/`FocusPrevious` arms) -- `key_to_message` returns
+`None` for Tab/Shift+Tab (`crates/ui/src/tests/a11y.rs::
+key_map_tab_does_nothing`), proving the deleted arms stay deleted. The
+startup-failure window (`crates/ui/src/views/startup_failure.rs`) is not
+`render` -- it has no `AppLayout` -- so it gets nothing for free; it is
+wrapped in `snora::keyboard::answer_tab` instead, the function RFC-161
+provides for exactly a window that holds more than (or none of) `render`.
+Both are proven the same way: `iced_test::Simulator::tap_key` on the
+real view (not the pure key map) must return `event::Status::Captured`
+for Tab and for Shift+Tab (built by hand, since `tap_key` sends no
+modifiers) --
+`crates/ui/src/tests/keyboard_reachability.rs::tab_is_captured_by_the_view_itself`
+for the main window, `crates/ui/src/tests/
+task071_startup_failure.rs::tab_is_captured_by_answer_tab` for the
+startup-failure one. Removing the `answer_tab` wrapper makes the second
+test fail (`Ignored`, not `Captured`) -- the mutation proof in review
+request 341.
+
 **Why the original tests did not catch the pre-Task-151 gap, and what
 replaced them:** `crates/ui/src/tests/a11y.rs` asserted that
 `key_to_message` maps each shortcut to the right `Message` — true, and
@@ -339,14 +365,16 @@ or not (see that file's own module comment).
 **Status: Met — re-assessed 2026-11-30 (Task 151).**
 
 Tab traversal reaches real controls, not only the 4 text inputs (2.1.1).
-`snora::keyboard::traverse`'s own operation (`snora_interaction::
-sequential_focus`) leaves focus at nothing when it runs off either end of
-the window (iced's own `focus_next`/`focus_previous` contract, which
-`traverse` documents itself as following for that specific behaviour: "Tab
-at the end of a group leaves it... nothing is focused until the next Tab,
-which starts again from the first target"), so there is no wrap-trap
-either. `Escape` remains a keyboard-only way out of every dialog and the
-wizard, independent of the Tab cycle. No trap, for either mechanism.
+The no-wrap behaviour this entry originally recorded for
+`snora::keyboard::traverse` (`snora_interaction::sequential_focus`)
+holds unchanged under `render` (2.1.1's "Superseded 2026-12-27" note):
+`render`'s own Tab handling runs `snora_interaction::TabKeys`, which
+`render.rs`'s own source says moves focus "the one `traverse` made" --
+the same operation, so the same contract: Tab at the end of the window
+leaves focus at nothing, until the next Tab restarts from the first
+target. No wrap-trap. `Escape` remains a keyboard-only way out of every
+dialog and the wizard, independent of the Tab cycle. No trap, for either
+mechanism.
 
 ### 2.4.3 Focus Order
 
@@ -369,12 +397,15 @@ been exhaustively verified end to end by an automated test alone.
 `task151_keyboard_matrix.rs` confirms two things headlessly: every real
 control is a genuine focus target, and (since Review 328 §3.3) the order
 `Simulator::find`'s own tree walk reports Focusable candidates in --
-which is the same order `traverse`'s own operation walks the same tree
--- matches each page's expected reading order. What it still cannot
-show is that running `traverse`'s `Task` actually *moves* focus there,
-one key press at a time, in a real event loop (2.1.1's own note on
-this). The manual walkthrough below is where that composition is
-actually exercised.
+which is the same order `render`'s own Tab handling walks the same tree
+(2.1.1's "Superseded 2026-12-27" note: the same operation `traverse` used
+to run) -- matches each page's expected reading order.
+`keyboard_reachability.rs::tab_is_captured_by_the_view_itself` (2.1.1)
+now proves the key really is taken by the view, one press at a time, not
+only that the map or the tree order would be correct if it were -- but
+proving every step of a multi-press traversal actually lands where the
+tree order says, across a real event loop, is still the manual
+walkthrough's job below.
 
 ### 2.4.7 Focus Visible
 
@@ -451,8 +482,10 @@ What we provide:
   traversal; orbok never called `focus_next`/`focus_previous` before Task
   024 wired it) and irrelevant to *this* criterion regardless, since 2.4.7
   is about focus being *visible*, not present.
-- `focus_traverse` (`snora::keyboard::traverse`, Task 151) moves focus
-  among every real control plus the 4 text inputs. iced's text inputs
+- `render` (and `answer_tab` around the startup-failure window; snora
+  0.77, RFC-161, superseding Task 151's own `focus_traverse` -- see
+  2.1.1) moves focus among every real control plus the 4 text inputs.
+  iced's text inputs
   render their own cursor/caret; every `snora::control`/`toggler`/
   `radio_group` (`components::choice` included, HANDOFF-066 follow-up
   §3) renders snora's own focus ring (Task 151) — the gap, before Task 151
@@ -735,7 +768,9 @@ its icon and label alone.
 | `badge_tone_mapping` | `tests.rs` | Stable label → Tone mapping |
 | `key_map_shortcuts` | `tests/a11y.rs` | Shortcut keys → correct Messages |
 | `key_map_view_shortcuts` | `tests/a11y.rs` | `Ctrl/Cmd+1..6` → correct view (Task 024) |
-| `key_map_tab_focus` | `tests/a11y.rs` | `Tab`/`Shift+Tab` → `FocusNext`/`FocusPrevious` (Task 024) |
+| `key_map_tab_does_nothing` | `tests/a11y.rs` | `Tab`/`Shift+Tab` → `None` (snora 0.77, RFC-161: `render` takes the key, not this map) |
+| `tab_is_captured_by_the_view_itself` | `tests/keyboard_reachability.rs` | `Simulator::tap_key`/a hand-built Shift+Tab on `OrbokApp::view()` → `event::Status::Captured` |
+| `tab_is_captured_by_answer_tab` | `tests/task071_startup_failure.rs` | Same, on the startup-failure window, proving its `answer_tab` wrapper |
 | `key_map_source_arrows_scoped_to_sources_view` | `tests/a11y.rs` | Arrow keys route to Sources' own selection, not Search's (Task 024) |
 | `key_map_enter_confirms_by_context` | `tests/a11y.rs` | `Enter` (not typing) dispatches the right concrete Message per dialog/wizard/list context (Task 024) |
 | `key_map_no_text_swallow` | `tests/a11y.rs` | Printable keys not intercepted while typing |

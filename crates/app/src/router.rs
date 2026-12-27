@@ -876,20 +876,6 @@ pub(crate) fn route(app: &mut OrbokApp, message: Message, deps: &AppDeps) -> ice
             app.update(Message::Switch(orbok_ui::state::ViewId::Search));
             return iced::Task::none();
         }
-        // RFC-034 §2.1.1 / Task 024 §3.1: `key_to_message` returns
-        // the *intent*; the actual focus movement is an iced Task,
-        // issued here -- the same split `FocusSearch` above uses.
-        // Task 151 §2.3: `orbok_ui::focus_traverse`, not iced's own
-        // `focus_next`/`focus_previous` directly -- see that
-        // function's own comment for why.
-        Message::FocusNext => {
-            app.update(message);
-            return orbok_ui::focus_traverse(true);
-        }
-        Message::FocusPrevious => {
-            app.update(message);
-            return orbok_ui::focus_traverse(false);
-        }
         // Task 131: `SetLocale` is what the Settings page's own language
         // buttons dispatch (`views.rs`'s `language_row`) -- routed the same
         // as `PersistLocale` so a language choice is actually saved, not

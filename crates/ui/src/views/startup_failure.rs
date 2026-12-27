@@ -84,6 +84,11 @@ impl StartupFailureScreen {
         crate::shell::iced_theme_for(self.theme, &self.tokens)
     }
 
+    /// snora 0.77 (RFC-161): `render` answers Tab for a window that is
+    /// only `render`, but this window has none -- it is not an
+    /// `AppLayout`, so it gets nothing for free. Wrapped in
+    /// `snora::keyboard::answer_tab` so Tab still reaches the Close
+    /// button here, same as every other window.
     pub fn view(&self) -> Element<'_, StartupFailureMessage> {
         let tokens = &self.tokens;
         let sc = TextScale::default();
@@ -101,11 +106,12 @@ impl StartupFailureScreen {
             .style(components::filled(tokens)),
         ]
         .spacing(tokens.spacing.md);
-        container(content)
+        let page: Element<'_, StartupFailureMessage> = container(content)
             .padding(Padding::from([tokens.spacing.xl, tokens.spacing.xl]))
             .width(Length::Fill)
             .height(Length::Fill)
-            .into()
+            .into();
+        snora::keyboard::answer_tab(page)
     }
 }
 

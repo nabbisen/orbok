@@ -133,3 +133,28 @@ fn the_theme_follows_the_system_appearance() {
         "a reported dark scheme with a request for more contrast must resolve to HighContrastDark"
     );
 }
+
+// HANDOFF-066 follow-up, snora 0.77 (RFC-161) item 3: this window is not
+// `render` (it has no `AppLayout`), so it gets nothing for free -- without
+// `snora::keyboard::answer_tab` wrapping its view, Tab would reach
+// nothing here, same as before 0.77. Proven the same way
+// `keyboard_reachability.rs::tab_is_captured_by_the_view_itself` proves it
+// for the main window.
+#[test]
+fn tab_is_captured_by_answer_tab() {
+    let _guard = iced_test_guard();
+    let screen = screen(StartupFailureCause::Other, Locale::En);
+    let mut ui = simulator(screen.view());
+
+    let status = ui.tap_key(Key::Named(Named::Tab));
+    assert_eq!(
+        status,
+        iced::event::Status::Captured,
+        "Tab must reach the Close button through answer_tab"
+    );
+}
+
+// Mutation (Review 339-style, Update 2026-12-27 item 4): remove the
+// `answer_tab` wrapper and this test must fail. Done by hand once, not
+// kept here as a build-time toggle -- see review request 341 for the
+// run and the restore's `cmp`.

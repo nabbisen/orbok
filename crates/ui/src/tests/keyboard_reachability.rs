@@ -461,3 +461,60 @@ fn refresh_selected_source_by_keyboard_fails_without_the_binding() {
         "Ctrl/Cmd+R must be scoped to the Sources view"
     );
 }
+
+// HANDOFF-066 follow-up, snora 0.77 (RFC-161): `render` answers Tab and
+// Shift+Tab itself now -- `key_to_message` returns `None` for both
+// (`crates/ui/src/tests/a11y.rs::key_map_tab_does_nothing`), so the only
+// way to prove Tab still moves focus is to drive the real view through
+// `iced_test::Simulator`, not the pure key map. `Simulator::tap_key` sends
+// no modifiers, so Shift+Tab is built by hand, the same shape
+// `iced_test::simulator::tap_key` itself builds a plain Tab from.
+fn shift_tab_events() -> [iced::Event; 2] {
+    use iced::keyboard::{Key, Modifiers, key::Named};
+    let key = Key::Named(Named::Tab);
+    let physical =
+        iced::keyboard::key::Physical::Unidentified(iced::keyboard::key::NativeCode::Unidentified);
+    [
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key.clone(),
+            physical_key: physical,
+            location: iced::keyboard::Location::Standard,
+            modifiers: Modifiers::SHIFT,
+            repeat: false,
+            text: None,
+        }),
+        iced::Event::Keyboard(iced::keyboard::Event::KeyReleased {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: physical,
+            location: iced::keyboard::Location::Standard,
+            modifiers: Modifiers::SHIFT,
+        }),
+    ]
+}
+
+#[test]
+fn tab_is_captured_by_the_view_itself() {
+    let _guard = iced_test_guard();
+    let app = OrbokApp::with_state(AppState::default());
+    let mut ui = simulator(app.view());
+
+    let tab_status = ui.tap_key(Key::Named(Named::Tab));
+    assert_eq!(
+        tab_status,
+        iced::event::Status::Captured,
+        "Tab must be captured by `render`, not left for orbok's own listener"
+    );
+
+    let shift_tab_status = ui
+        .simulate(shift_tab_events())
+        .first()
+        .copied()
+        .unwrap_or(iced::event::Status::Ignored);
+    assert_eq!(
+        shift_tab_status,
+        iced::event::Status::Captured,
+        "Shift+Tab must be captured by `render` too"
+    );
+}
