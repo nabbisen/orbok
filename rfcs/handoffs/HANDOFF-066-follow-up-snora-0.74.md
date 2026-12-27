@@ -147,3 +147,35 @@ After it is accepted, the architect adds a follow-up section to RFC-066's closur
 - **§3's 44 px per option stays in the layout matrix,** by click probe, at every locale and window size, as before (Review 339 §2.1).
 - **§4's words** are given in Review 339 §5.
 - **Pictures are headless,** independent of Owner Task 007.
+
+## Update 2026-12-27: snora 0.77, before the pictures
+
+snora 0.77.0: the letter is `.git-exclude/upstream/snora/receive/0.77.0/snora-0.77.0-to-app-teams-tab-works-by-itself.md`, and the guide is `https://nabbisen.github.io/snora/guides/migration-0.76-to-0.77.html`. **Do this before step 6,** so the pictures are made once, on the final version.
+
+**What the architect checked (2026-12-27, by reading the code):**
+- **The main window is `render` and nothing else** (`crates/ui/src/shell.rs`, `render(AppLayout::new(body).side_bar(side_bar))`). There is no layer of orbok's own stacked over it, so Tab keeps reaching every control with no `answer_tab`.
+- **orbok wires Tab itself, through `iced::keyboard::listen()`:**
+  - `shell.rs` `key_to_message` maps Tab to `Message::FocusNext` / `FocusPrevious`;
+  - `crates/app/src/router.rs` (~882–891) turns them into `orbok_ui::focus_traverse`, which calls `snora::keyboard::traverse`.
+
+  That listener hears only events no widget captured. Once `render` captures Tab, it no longer hears Tab, so nothing moves twice. The wiring is dead, and `traverse` is deprecated (removed in 0.80).
+- **The startup-failure window** (`crates/ui/src/views/startup_failure.rs`, opened from `crates/app/src/main.rs`) does not use `render`. Today Tab reaches nothing there; only Escape closes it.
+
+**Do:**
+1. `snora = { version = "0.77", … }`. The build stays warning-free: no `#[allow(deprecated)]`.
+2. **Delete orbok's Tab wiring:**
+   - the two Tab arms in `key_to_message`;
+   - `Message::FocusNext` and `FocusPrevious`, with their router arms;
+   - `focus_traverse` and its `lib.rs` export.
+
+   Keep the listener: it carries orbok's other shortcuts.
+3. **Wrap the startup-failure view** in `snora::keyboard::answer_tab(..)`, so Tab reaches its Close button.
+4. **Tests, reshaped, not weakened:**
+   - `tests/a11y.rs` asserts "Tab → FocusNext" and "Shift+Tab → FocusPrevious". Replace them with the proof that the key is now taken by the view itself: with `iced_test::Simulator` on `OrbokApp::view()`, `tap_key(Named::Tab)` returns `event::Status::Captured`; so does Shift+Tab.
+   - The same test on the startup-failure view, which proves item 3.
+   - Keep a test that `key_to_message` returns `None` for Tab, so the listener can never move focus a second time.
+   - **Mutation:** remove the `answer_tab` wrapper from the startup-failure view; that view's test must fail. Restore and `cmp`.
+5. **Docs:** `docs/src/maintainers/accessibility.md` §"Tab" (~215–225) says orbok calls `traverse`. Say now that `render` answers Tab, that the startup-failure window is wrapped in `answer_tab`, and how the tests above prove it. Mark the old account as superseded, as you did for `radio_group`.
+6. **Toasts** grow with larger text and stand aside from the focused control. No code change. If a layout or picture test shows a toast at larger text, expect it to move.
+
+A real-window Tab check stays with the other GUI items behind Owner Task 007. The `Captured` test is the evidence until then.
