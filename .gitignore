@@ -21,6 +21,8 @@ target/
 #.idea/
 
 # Custom
+__pycache__/
+*.pyc
 *.sqlite3
 *.sqlite3-shm
 *.sqlite3-wal
