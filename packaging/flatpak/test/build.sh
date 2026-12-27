@@ -13,8 +13,9 @@
 #    release asset, and no binary built here is ever distributed.
 # 3. Generates cargo-sources.json from the committed Cargo.lock, fresh,
 #    with the upstream flatpak-cargo-generator.py (MIT,
-#    flatpak/flatpak-builder-tools), downloaded into the same scratch
-#    directory.
+#    flatpak/flatpak-builder-tools) at the commit and sha256 pinned in
+#    packaging/flatpak/generator.lock (HANDOFF-065 §2), fetched and
+#    verified into the same scratch directory by fetch-generator.sh.
 # 4. Builds with flatpak-builder --user --install.
 #
 # Nothing is written outside the scratch directory (removed on exit) and
@@ -73,19 +74,16 @@ git archive --format=tar "$current_commit" | tar -x -C "$src_dir"
 tar -C "$src_dir" -czf "$scratch/orbok-src.tar.gz" .
 rm -rf "$src_dir"
 
-# ── cargo-sources.json, generated fresh from the committed Cargo.lock. An
-#    isolated venv (no system pip) for the generator's own PEP 723
-#    dependencies; the generator itself is fetched fresh, not vendored. ──
+# ── cargo-sources.json, generated fresh from the committed Cargo.lock,
+#    with the pinned, sha256-checked generator and its own hash-pinned
+#    Python dependencies (HANDOFF-065 §2) -- an isolated venv (no system
+#    pip), nothing fetched or installed unverified. ─────────────────────
 echo "Generating cargo-sources.json from Cargo.lock ..."
-venv="$scratch/venv"
-python3 -m venv "$venv"
-"$venv/bin/pip" install --quiet 'aiohttp<4.0.0,>=3.9.5' 'PyYAML<7.0.0,>=6.0.2' 'tomlkit>=0.13.3,<1.0'
 mkdir -p "$scratch/tool"
-curl -fsSL -o "$scratch/tool/flatpak-cargo-generator.py" \
-    "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py"
+bash "$repo_root/packaging/flatpak/fetch-generator.sh" "$scratch/tool"
 (
     cd "$scratch"
-    "$venv/bin/python3" -I "$scratch/tool/flatpak-cargo-generator.py" \
+    "$scratch/tool/venv/bin/python3" -I "$scratch/tool/flatpak-cargo-generator.py" \
         "$repo_root/Cargo.lock" -o cargo-sources.json
 )
 
