@@ -45,6 +45,8 @@ mod startup_failure;
 mod task129_window_identity;
 #[cfg(test)]
 mod task155_upgrade_pass;
+#[cfg(test)]
+mod task161_settings_doc_gate;
 mod trust_actions;
 #[cfg(test)]
 mod wired_application_tests;
