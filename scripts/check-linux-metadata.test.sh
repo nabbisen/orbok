@@ -22,15 +22,22 @@ check() {
 
 reset_fixture() {
   rm -rf "$tmp/work"
-  mkdir -p "$tmp/work/packaging/flatpak" "$tmp/work/scripts" "$tmp/work/crates/app/src"
+  mkdir -p "$tmp/work/packaging/flatpak" "$tmp/work/packaging/linux" "$tmp/work/scripts" "$tmp/work/crates/app/src"
   cp "$repo_root/Cargo.toml" "$tmp/work/Cargo.toml"
   cp "$repo_root/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml" "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+  cp "$repo_root/packaging/linux/io.github.nabbisen.orbok.desktop" "$tmp/work/packaging/linux/io.github.nabbisen.orbok.desktop"
   cp "$repo_root/crates/app/src/main.rs" "$tmp/work/crates/app/src/main.rs"
   cp "${GATE_UNDER_TEST:-$repo_root/scripts/check-linux-metadata.sh}" "$tmp/work/scripts/check-linux-metadata.sh"
 }
 
+# GIT_ROOT points at the real repository, not the fixture's own
+# "$tmp/work" (which has no .git at all) -- the screenshot-ref checks
+# (item 4) need real git history to resolve against. This is sound even
+# for a *copy* of the real metainfo: its <image> refs name real tags/
+# commits in the real repo, and a case that deliberately corrupts a ref
+# or path makes it unresolvable against any repo, the real one included.
 run_gate() {
-  if (cd "$tmp/work" && bash scripts/check-linux-metadata.sh) >"$tmp/out" 2>&1; then
+  if (cd "$tmp/work" && GIT_ROOT="$repo_root" bash scripts/check-linux-metadata.sh) >"$tmp/out" 2>&1; then
     echo "pass"
   else
     echo "fail"
@@ -66,6 +73,46 @@ reset_fixture
 sed -i -E '/^\[workspace.package\]/,/^\[/ s/^version = "[^"]*"/version = "9.9.9"/' "$tmp/work/Cargo.toml"
 check "(d) a workspace version bump with no matching metainfo release fails" "fail" "$(run_gate)"
 expect_message "does not match the workspace version 9.9.9"
+
+# (e) A strict-only AppStream warning fails (HANDOFF-065 §1 item 1).
+# "summary-has-dot-suffix" is an AppStream info-level finding -- not an
+# error under a plain `appstreamcli validate`, but --strict treats every
+# finding as fatal, the same strictness Flathub's own check applies.
+reset_fixture
+sed -i 's#<summary>Search your documents by meaning</summary>#<summary>Search your documents by meaning.</summary>#' \
+  "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+check "(e) a strict-only AppStream warning fails" "fail" "$(run_gate)"
+expect_message "validate --strict --no-net"
+expect_message "summary-has-dot-suffix"
+
+# (f) A broken desktop entry fails (HANDOFF-065 §1 item 2).
+reset_fixture
+sed -i 's/^Type=Application/Type=Bogus/' "$tmp/work/packaging/linux/io.github.nabbisen.orbok.desktop"
+check "(f) a broken desktop entry fails" "fail" "$(run_gate)"
+expect_message "is not a registered type value"
+
+# (g) A screenshot URL naming a missing tag fails (HANDOFF-065 §1 item 3).
+reset_fixture
+sed -i 's#/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/#/orbok/this-tag-does-not-exist/#' \
+  "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+check "(g) a screenshot URL naming a missing tag fails" "fail" "$(run_gate)"
+expect_message "is neither a full 40-hex commit nor an existing tag"
+
+# (h) A screenshot URL naming a real commit but a missing file fails.
+reset_fixture
+sed -i 's#packaging/flatpak/screenshots/en-1-search-by-meaning.png#packaging/flatpak/screenshots/en-9-does-not-exist.png#' \
+  "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+check "(h) a screenshot URL naming a file the commit does not hold fails" "fail" "$(run_gate)"
+expect_message "does not hold"
+
+# (i) A screenshot URL on a host/path shape other than
+#     raw.githubusercontent.com/<repo>/<ref>/<path> fails outright,
+#     rather than being silently skipped.
+reset_fixture
+sed -i 's#https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-1-search-by-meaning.png#https://example.com/en-1-search-by-meaning.png#' \
+  "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+check "(i) a screenshot URL not shaped like raw.githubusercontent.com/<repo>/<ref>/<path> fails" "fail" "$(run_gate)"
+expect_message "not of the form"
 
 # Self-check: a gutted gate must fail this self-test, proving the 'fail'
 # results above were the real gate firing, not this harness.

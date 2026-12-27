@@ -70,10 +70,16 @@ jobs:
       - name: Store manifest version gate (Task 061 §2)
         run: bash scripts/check-store-manifest.sh
 
-      - name: Linux metadata gate self-test (Task 137 §1.3, Review 329 §4.1)
+      # HANDOFF-065 §1: the gate below also runs `appstreamcli validate
+      # --strict` and `desktop-file-validate`, neither preinstalled on
+      # this image.
+      - name: install appstream/desktop-file-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends appstream desktop-file-utils
+
+      - name: Linux metadata gate self-test (Task 137 §1.3, Review 329 §4.1, HANDOFF-065 §1)
         run: bash scripts/check-linux-metadata.test.sh
 
-      - name: Linux metadata gate (Task 137 §1.3, Review 329 §4.1)
+      - name: Linux metadata gate (Task 137 §1.3, Review 329 §4.1, HANDOFF-065 §1)
         run: bash scripts/check-linux-metadata.sh
 
       - name: Publishable-dependency gate self-test (Task 159)
