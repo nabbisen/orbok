@@ -241,3 +241,244 @@ jobs:
             du -sh target /tmp/prev-release-profile /tmp/model-profile 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Flathub rehearsal (HANDOFF-065 §3): the 642-crate Flatpak build
+  # moves here instead of the owner's own machine -- the point of this
+  # task. Independent of `release-checks` above (RFC-065's own "evidence
+  # only": this job's result does not change that job's, and vice versa
+  # -- no `needs:` between them, each resolves the candidate commit
+  # itself). Two jobs, not one: the archive and cargo-sources.json are
+  # architecture-independent, generated once on a plain runner with a
+  # Rust toolchain; the actual Flatpak build and lint run per
+  # architecture, inside Flathub's own pinned container (which already
+  # carries org.freedesktop.Platform/Sdk 26.08 and a configured `flathub`
+  # remote -- confirmed directly, not assumed, by pulling the pinned
+  # image locally and running both the manifest lint and an
+  # `org.flatpak.Builder` install against it before writing this job).
+  flathub-prepare:
+    name: Flathub rehearsal — prepare (archive + cargo-sources.json)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      sha: ${{ steps.candidate.outputs.sha }}
+      version: ${{ steps.archive.outputs.version }}
+      archive_sha256: ${{ steps.archive.outputs.sha256 }}
+      sources_sha256: ${{ steps.sources.outputs.sha256 }}
+      generator_commit: ${{ steps.sources.outputs.generator_commit }}
+    steps:
+      - name: resolve the candidate commit
+        id: candidate
+        run: |
+          candidate="${{ inputs.candidate_commit }}"
+          if [ -z "$candidate" ]; then
+            candidate="${{ github.sha }}"
+          fi
+          echo "sha=$candidate" >> "$GITHUB_OUTPUT"
+
+      # fetch-depth: 0 -- the release-date check below reads the
+      # candidate's own commit date, and (like `release-checks` above)
+      # nothing here should depend on a shallow, possibly-misleading
+      # history.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.candidate.outputs.sha }}
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@1.98.1
+
+      # HANDOFF-065 §3 item 6: "at release time, not on every change" --
+      # this job only runs on dispatch, never on every push, which is
+      # exactly the distinction §1's fast-gate checks do not need to make.
+      - name: the metainfo's newest release date is within 3 days of the candidate commit
+        run: |
+          set -euo pipefail
+          version="$(awk '
+            /^\[/ { s = ($0 == "[workspace.package]"); next }
+            s && /^[[:space:]]*version[[:space:]]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/".*$/, "", line); print line; exit }
+          ' Cargo.toml)"
+          metainfo="packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
+          release_date="$(sed -n "s#.*<release version=\"${version}\" date=\"\\([^\"]*\\)\".*#\\1#p" "$metainfo" | head -1)"
+          if [ -z "$release_date" ]; then
+            echo "::error::no <release version=\"$version\" date=\"...\"> entry in $metainfo" >&2
+            exit 1
+          fi
+          commit_date="$(git show -s --format=%cd --date=short "${{ steps.candidate.outputs.sha }}")"
+          diff_days=$(( ($(date -u -d "$commit_date" +%s) - $(date -u -d "$release_date" +%s)) / 86400 ))
+          abs_days=${diff_days#-}
+          echo "Candidate commit date: $commit_date -- metainfo release date: $release_date -- $diff_days day(s)"
+          if [ "$abs_days" -gt 3 ]; then
+            echo "::error::$metainfo's newest release date ($release_date) is $diff_days day(s) from the candidate commit's own date ($commit_date) -- must be within 3" >&2
+            exit 1
+          fi
+
+      - name: build the release archive (RFC-051)
+        id: archive
+        run: |
+          set -euo pipefail
+          version="$(awk '
+            /^\[/ { s = ($0 == "[workspace.package]"); next }
+            s && /^[[:space:]]*version[[:space:]]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/".*$/, "", line); print line; exit }
+          ' Cargo.toml)"
+          bash scripts/package.sh "$version"
+          bash scripts/verify-release-archive.sh "dist/orbok-${version}.tar.gz" "${{ steps.candidate.outputs.sha }}"
+          sha256="$(awk '{print $1}' "dist/orbok-${version}.tar.gz.sha256")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "Archive: dist/orbok-${version}.tar.gz ($sha256)"
+
+      - name: generate cargo-sources.json (HANDOFF-065 §2's pinned generator)
+        id: sources
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/flathub-tool
+          bash packaging/flatpak/fetch-generator.sh /tmp/flathub-tool
+          generator_commit="$(sed -n 's/^# GENERATOR_COMMIT=//p' packaging/flatpak/generator.lock | head -1)"
+          /tmp/flathub-tool/venv/bin/python3 -I /tmp/flathub-tool/flatpak-cargo-generator.py Cargo.lock -o cargo-sources.json
+          sha256="$(sha256sum cargo-sources.json | awk '{print $1}')"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "generator_commit=$generator_commit" >> "$GITHUB_OUTPUT"
+          echo "cargo-sources.json: $sha256 (generator $generator_commit)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flathub-build-inputs
+          path: |
+            dist/orbok-*.tar.gz
+            cargo-sources.json
+          retention-days: 7
+
+  flathub-rehearsal:
+    name: Flathub rehearsal — build + lint (${{ matrix.arch }})
+    needs: flathub-prepare
+    container:
+      # freedesktop-26.08: matches orbok's own manifest (org.freedesktop.
+      # Platform/Sdk, runtime-version 26.08) -- confirmed by listing this
+      # exact image's pre-installed flatpak refs before picking it, not
+      # assumed from the tag name alone. Pinned by digest (HANDOFF-065
+      # §3 item 3), not the moving `freedesktop-26.08` tag.
+      image: ghcr.io/flathub-infra/flatpak-github-actions@sha256:218bdea6fb192f190fbbe85c6012cf527e9f5765df99c3997ee0aa3732122383
+      # bubblewrap (flatpak-builder's own sandbox helper) needs this to
+      # create its namespaces at all -- confirmed directly: the same
+      # image, run locally without --privileged, fails
+      # "Creating new namespace failed: Operation not permitted"; with
+      # it, flatpak-builder-lint runs normally.
+      options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.flathub-prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: flathub-build-inputs
+          path: flathub-inputs
+
+      # Not /tmp -- logolig's own lesson (HANDOFF-065 §3 item 3):
+      # flatpak-builder-lint's own sandbox cannot see /tmp, so the
+      # repository it lints later must live under the job's own work
+      # directory from the start.
+      - name: assemble the build directory
+        run: |
+          set -euo pipefail
+          mkdir -p flathub-build
+          mv flathub-inputs/dist/orbok-*.tar.gz flathub-build/orbok-src.tar.gz
+          mv flathub-inputs/cargo-sources.json flathub-build/cargo-sources.json
+          cp packaging/flatpak/test/io.github.nabbisen.orbok.yml flathub-build/io.github.nabbisen.orbok.yml
+
+      - name: flatpak-builder (offline cargo build, per HANDOFF-065 §3 item 3)
+        id: build
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3
+        with:
+          manifest-path: flathub-build/io.github.nabbisen.orbok.yml
+          arch: ${{ matrix.arch }}
+          build-bundle: false
+          build-dir: flathub-build/build-dir
+          repo-dir: flathub-build/repo
+          state-dir: flathub-build/.flatpak-builder
+          upload-artifact: false
+          verbose: true
+
+      - name: the rust-stable SDK extension's own rustc version (for the report)
+        id: toolchain
+        if: always()
+        run: |
+          rustc_version="$(flatpak run --command=rustc org.freedesktop.Sdk//26.08 --version 2>/dev/null || echo "unavailable")"
+          echo "rustc=$rustc_version" >> "$GITHUB_OUTPUT"
+
+      - name: install flatpak-builder-lint (org.flatpak.Builder, Flathub's own)
+        if: always() && steps.build.outcome == 'success'
+        run: flatpak install --system -y flathub org.flatpak.Builder
+
+      - name: lint the manifest and the built repo
+        id: lint
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          lint() {
+            # exit 1 only means "errors" is non-empty (cli.py's own
+            # `main()`) -- never let that stop this step before both
+            # checks have run and both JSON files are written.
+            flatpak run --command=flatpak-builder-lint org.flatpak.Builder "$1" "$2" \
+              >"$3" 2>&1 || true
+          }
+          lint manifest flathub-build/io.github.nabbisen.orbok.yml flathub-manifest-lint.json
+          lint repo flathub-build/repo flathub-repo-lint.json
+          cat flathub-manifest-lint.json
+          cat flathub-repo-lint.json
+          if python3 packaging/flatpak/compare-lint-findings.py packaging/flatpak/lint-expected.txt \
+               flathub-manifest-lint.json flathub-repo-lint.json; then
+            echo "outcome=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=unexpected findings" >> "$GITHUB_OUTPUT"
+            echo "::error::flatpak-builder-lint reported a finding not on packaging/flatpak/lint-expected.txt -- see the output above"
+            exit 1
+          fi
+
+      - name: report
+        if: always()
+        run: |
+          {
+            echo "Candidate commit: ${{ needs.flathub-prepare.outputs.sha }}"
+            echo "Architecture: ${{ matrix.arch }}"
+            echo "Archive sha256: ${{ needs.flathub-prepare.outputs.archive_sha256 }}"
+            echo "cargo-sources.json sha256: ${{ needs.flathub-prepare.outputs.sources_sha256 }}"
+            echo "Generator commit: ${{ needs.flathub-prepare.outputs.generator_commit }}"
+            echo "Runtime: org.freedesktop.Platform//26.08, rust-stable SDK extension"
+            echo "rustc: ${{ steps.toolchain.outputs.rustc }}"
+            echo "Build result: ${{ steps.build.outcome }}"
+            echo "Lint result: ${{ steps.lint.outcome }}"
+            echo
+            echo "--- manifest lint ---"
+            cat flathub-manifest-lint.json 2>/dev/null || echo "(not run)"
+            echo "--- repo lint ---"
+            cat flathub-repo-lint.json 2>/dev/null || echo "(not run)"
+          } | tee flathub-evidence-report.txt
+          {
+            echo "### Flathub rehearsal (${{ matrix.arch }})"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Candidate | \`${{ needs.flathub-prepare.outputs.sha }}\` |"
+            echo "| Archive sha256 | \`${{ needs.flathub-prepare.outputs.archive_sha256 }}\` |"
+            echo "| cargo-sources.json sha256 | \`${{ needs.flathub-prepare.outputs.sources_sha256 }}\` |"
+            echo "| Build | ${{ steps.build.outcome }} |"
+            echo "| Lint | ${{ steps.lint.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flathub-evidence-${{ needs.flathub-prepare.outputs.version }}-${{ matrix.arch }}
+          path: |
+            flathub-build/cargo-sources.json
+            flathub-evidence-report.txt
