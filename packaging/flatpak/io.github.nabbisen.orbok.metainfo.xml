@@ -140,22 +140,22 @@
     <screenshot type="default">
       <caption>Ask in your own words. orbok finds the budget section, and a Japanese document too.</caption>
       <caption xml:lang="ja">普段の言葉でたずねると、予算の記述を見つけます。英語の文書も対象です。</caption>
-      <image>https://raw.githubusercontent.com/nabbisen/orbok/0.29.0/packaging/windows/store-listing/en-us/screenshots/en-1-search-by-meaning.png</image>
+      <image>https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-1-search-by-meaning.png</image>
     </screenshot>
     <screenshot>
-      <caption>"How do I look after my bike" finds the bicycle checklist, in the dark theme.</caption>
-      <caption xml:lang="ja">日本語の質問から英語の自転車メンテナンスの文書を見つけます（ダークテーマ）。</caption>
-      <image>https://raw.githubusercontent.com/nabbisen/orbok/0.29.0/packaging/windows/store-listing/en-us/screenshots/en-2-search-dark-theme.png</image>
+      <caption>Searching by keyword, in the dark theme.</caption>
+      <caption xml:lang="ja">キーワード検索（ダークテーマ）。</caption>
+      <image>https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-2-search-dark-theme.png</image>
     </screenshot>
     <screenshot>
       <caption>Your documents are processed on your computer only. Themes, text size and reduced motion.</caption>
       <caption xml:lang="ja">文書はお使いのコンピューター上でのみ処理されます。テーマ、文字サイズ、モーションの軽減。</caption>
-      <image>https://raw.githubusercontent.com/nabbisen/orbok/0.29.0/packaging/windows/store-listing/en-us/screenshots/en-3-settings-privacy.png</image>
+      <image>https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-3-settings-privacy.png</image>
     </screenshot>
     <screenshot>
       <caption>Search by meaning is optional. Nothing is uploaded, and keyword search works without it.</caption>
       <caption xml:lang="ja">意味による検索は任意です。アップロードは一切なく、キーワード検索はそのまま使えます。</caption>
-      <image>https://raw.githubusercontent.com/nabbisen/orbok/0.29.0/packaging/windows/store-listing/en-us/screenshots/en-4-first-run.png</image>
+      <image>https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-4-first-run.png</image>
     </screenshot>
   </screenshots>
   <releases>
