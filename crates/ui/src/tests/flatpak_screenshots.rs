@@ -21,7 +21,7 @@
 //! 1600x900) -- a 16:9 ratio Flathub's own guidelines accept, and large
 //! enough that nothing in any of the four scenes is cropped.
 
-use super::task148_layout_matrix::{search_app, settings_app, wizard_app};
+use super::task148_layout_matrix::{settings_app, wizard_app};
 use crate::i18n::Locale;
 use crate::shell::OrbokApp;
 use crate::state::{
@@ -141,13 +141,62 @@ fn search_by_meaning() {
     render(&search_by_meaning_app(), "en-1-search-by-meaning");
 }
 
+/// Search by meaning, dark theme, "How do I look after my bike" finding
+/// an English bicycle-maintenance checklist -- the scene 0.29.0's own
+/// `en-2-search-dark-theme.png` showed, rebuilt on the current view. The
+/// metainfo's own ja caption describes the English query from a
+/// Japanese-reading Store visitor's perspective ("a Japanese question
+/// finds an English document"), exactly as 0.29.0's caption did; the
+/// picture itself keeps the same English query box 0.29.0 showed
+/// (Review 341 §2 -- the caption is Store-listing copy the owner
+/// approved, not a literal transcript of the screenshot's own text).
+fn search_dark_theme_app() -> OrbokApp {
+    let mut state = AppState {
+        locale: Locale::En,
+        active_view: ViewId::Search,
+        show_advanced: true,
+        capability: SearchCapability::Hybrid,
+        ..AppState::default()
+    };
+    state.sources.push(SourceCard {
+        display_name: "Documents".into(),
+        display_path: "/home/user/Documents".into(),
+        indexed: 12,
+        stale: 0,
+        failed: 0,
+        no_text_found: 0,
+        unfinished_jobs: 0,
+        status: orbok_core::SourceStatus::Active,
+        source_id: "s1".into(),
+        covers_subfolders: true,
+    });
+    state.update(&Message::QueryChanged("How do I look after my bike".into()));
+    state.update(&Message::SetSearchMode(SearchMode::Conceptual));
+    state.update(&Message::SubmitSearch);
+    state.update(&Message::SearchResultsReady(vec![SearchResultDisplay {
+        display_path: "Bikes/maintenance-checklist.md".into(),
+        canonical_path: "/home/user/Documents/Bikes/maintenance-checklist.md".into(),
+        title: Some("Bicycle maintenance checklist".into()),
+        heading_path: None,
+        snippet: Some(
+            "Check tire pressure monthly, lubricate the chain after a wet ride, and \
+             inspect the brake pads every season."
+                .into(),
+        ),
+        keyword_rank: 1,
+        badges: vec![],
+        trust: ResultTrustDisplay::default(),
+    }]));
+    let mut app = OrbokApp::with_state(state);
+    app.state.update(&Message::SetTheme(Theme::Dark));
+    app
+}
+
 #[test]
 #[ignore]
 fn search_dark_theme() {
     let _guard = iced_test_guard();
-    let mut app = search_app(Locale::En, TextScale::Default);
-    app.state.update(&Message::SetTheme(Theme::Dark));
-    render(&app, "en-2-search-dark-theme");
+    render(&search_dark_theme_app(), "en-2-search-dark-theme");
 }
 
 #[test]
