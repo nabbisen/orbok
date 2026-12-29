@@ -423,11 +423,26 @@ jobs:
           upload-artifact: false
           verbose: true
 
+      # Review 343 §2.2: a bare `flatpak run --command=rustc
+      # org.freedesktop.Sdk//26.08` runs outside the build -- the
+      # rust-stable SDK extension flatpak-builder pulled for this build
+      # is not on a fresh `flatpak run`'s PATH. `flatpak-builder --run`
+      # re-enters the actual build environment (the SDK extension and
+      # the manifest's own `append-path`), where `rustc` is the one the
+      # build itself used.
       - name: the rust-stable SDK extension's own rustc version (for the report)
         id: toolchain
-        if: always()
+        if: always() && steps.build.outcome == 'success'
         run: |
-          rustc_version="$(flatpak run --command=rustc org.freedesktop.Sdk//26.08 --version 2>/dev/null || echo "unavailable")"
+          set +e
+          said="$(flatpak-builder --run flathub-build/build-dir flathub-build/io.github.nabbisen.orbok.yml rustc --version 2>&1)"
+          rc=$?
+          set -e
+          if [ $rc -eq 0 ]; then
+            rustc_version="$said"
+          else
+            rustc_version="unavailable (exit $rc): ${said:-no output}"
+          fi
           echo "rustc=$rustc_version" >> "$GITHUB_OUTPUT"
 
       - name: install flatpak-builder-lint (org.flatpak.Builder, Flathub's own)
