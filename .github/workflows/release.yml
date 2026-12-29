@@ -65,9 +65,11 @@ jobs:
 
       - name: the tag is the workspace version
         if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          if [ "${{ github.ref_name }}" != "${{ steps.version.outputs.version }}" ]; then
-            echo "::error::tag ${{ github.ref_name }} != workspace version ${{ steps.version.outputs.version }}" >&2
+          if [ "$TAG" != "${{ steps.version.outputs.version }}" ]; then
+            echo "::error::tag $TAG != workspace version ${{ steps.version.outputs.version }}" >&2
             exit 1
           fi
 
@@ -77,12 +79,24 @@ jobs:
       - name: the metainfo's newest release
         run: bash scripts/check-linux-metadata.sh
 
+      # Review 343 §2.1: a stale metainfo date must stop a real tag,
+      # not just warn -- release-checks.yml's own rehearsal stays a
+      # warning (legitimately stale between releases); this is the
+      # harder, tag-only gate RFC-065 §11.7 asks for.
+      - name: the metainfo's newest release date is current
+        run: |
+          dry=()
+          [ "${{ github.event_name }}" = "workflow_dispatch" ] && dry=(--dry-run)
+          bash scripts/check-release-date.sh "${dry[@]}"
+
       - name: the CHANGELOG has this version's dated section
         run: bash scripts/check-changelog-section.sh "${{ steps.version.outputs.version }}"
 
       - name: the tag is annotated, authorized, and an ancestor of main
         if: github.ref_type == 'tag'
-        run: bash scripts/check-release-authorization.sh "${{ github.ref_name }}" "origin/main"
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/check-release-authorization.sh "$TAG" "origin/main"
 
       - name: a successful release-checks.yml run exists for this commit
         env:
@@ -135,7 +149,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
 
       - name: build --release
-        run: cargo build --release --package orbok
+        run: cargo build --release --locked --package orbok
 
       - name: pack MSIX (unsigned, not submitted)
         shell: pwsh
@@ -147,15 +161,64 @@ jobs:
           path: ${{ runner.temp }}/orbok.msix
           retention-days: 14
 
+  # Review 344 §2.5 (HANDOFF-065 landed, Review 343): the same build+lint
+  # release-checks.yml's own rehearsal runs, as a reusable workflow, so a
+  # tag's own Flathub evidence can never drift from what the architect
+  # rehearsed by hand before it. Never in any other job's `needs:`
+  # (RFC-065's own "evidence only") -- checked by
+  # scripts/check-release-workflow.py's flathub-evidence-blocks rule.
   flathub-evidence:
-    name: Flathub evidence (placeholder)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
+    name: Flathub evidence
+    uses: ./.github/workflows/flathub-rehearsal.yml
+    permissions:
+      contents: read
+    with:
+      candidate_commit: ${{ github.sha }}
+
+  # Review 344 §2.2 (HANDOFF-068 §2: "run the tests on windows-latest in
+  # the dry run, as well as on Linux, with the fakes"): the first real
+  # tag must not be the first time these scripts ever ran on Windows.
+  # No environment, no secrets, nothing needs it -- it never gates
+  # anything, it only proves the scripts work on the OS `publish`
+  # itself runs on. Checked by check-release-workflow.py's
+  # store-rehearsal-isolation rule.
+  store-rehearsal:
+    name: Store scripts rehearsal (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: HANDOFF-065's job is not yet landed
+      - name: check out with CRLF line endings (as a real Windows clone would)
+        shell: bash
+        run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: install-msstore.sh for real (download, hash check, unpack)
+        shell: bash
+        run: bash scripts/install-msstore.sh "${{ runner.temp }}/msstore"
+
+      - name: store-release-notes.sh against its own fakes
+        shell: bash
+        run: bash scripts/test-store-release-notes.sh
+
+      - name: store-check.sh against its own fake
+        shell: bash
+        run: bash scripts/store-check.test.sh
+
+      - name: one real curl to an address that cannot answer
+        shell: bash
         run: |
-          echo "::notice::flathub-evidence is a placeholder. HANDOFF-065-flatpak-built-on-ci.md's job (release-checks.yml's flathub-prepare/flathub-rehearsal) is implemented but not yet marked 'landed' in rfcs/handoffs/README.md -- wire this job to call it once it is. This job never blocks anything (RFC-068 §3.2, §4)."
+          set +e
+          curl --silent --show-error --proto '=https' --proto-redir '=https' \
+            --max-time 10 https://store.example.invalid/upload
+          rc=$?
+          set -e
+          case $rc in
+            6|7) echo "curl correctly failed at the connection (exit $rc), not at an option" ;;
+            *) echo "::error::expected curl to fail at the connection (exit 6 or 7), got $rc -- an option may be wrong, not just the address" >&2; exit 1 ;;
+          esac
 
   store-check:
     name: Store check (read-only)
@@ -230,19 +293,26 @@ jobs:
           ' CHANGELOG.md > "${{ runner.temp }}/notes.md"
           echo "wrote $(wc -l < "${{ runner.temp }}/notes.md") line(s)"
 
-      - name: create or update the release (idempotent)
+      - name: create the release, or verify an existing one matches
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          tag="${{ github.ref_name }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "release $tag already exists; leaving it as is"
-          else
-            gh release create "$tag" \
-              --title "$tag" \
-              --notes-file "${{ runner.temp }}/notes.md" \
-              dist/orbok-*.tar.gz dist/orbok-*.tar.gz.sha256
-          fi
+          set -euo pipefail
+          archive="dist/orbok-${VERSION}.tar.gz"
+          action="$(bash scripts/check-existing-release.sh "$TAG" "$archive" "$archive.sha256")"
+          case "$action" in
+            skip)
+              echo "release $TAG already exists and matches the archive just built; leaving it as is"
+              ;;
+            create)
+              gh release create "$TAG" \
+                --title "$TAG" \
+                --notes-file "${{ runner.temp }}/notes.md" \
+                "$archive" "$archive.sha256"
+              ;;
+          esac
 
   crates:
     name: Publish to crates.io
@@ -300,9 +370,24 @@ jobs:
             --tenantId "$AZURE_AD_TENANT_ID" --sellerId "$SELLER_ID" \
             --clientId "$AZURE_AD_APPLICATION_CLIENT_ID" --clientSecret "$AZURE_AD_APPLICATION_SECRET"
 
+      # Review 344 §2.1: `msstore publish` writes its own Upload.zip
+      # under whatever TMP/TEMP it is given -- that folder must exist,
+      # and be the SAME one the notes step reads from, before this step
+      # ever runs. Making it here, not inside either step below, so a
+      # gate rule can check both steps agree on the same three
+      # variables without caring which one creates the folder.
+      - name: make the Store upload folder (shared by both Store steps below)
+        env:
+          STORE_UPLOAD_ROOT: ${{ runner.temp }}/msstore-upload
+        shell: bash
+        run: mkdir -p "$STORE_UPLOAD_ROOT"
+
       - name: msstore publish --noCommit (makes the draft, uploads the package)
         env:
           STORE_PRODUCT_ID: ${{ secrets.STORE_PRODUCT_ID }}
+          STORE_UPLOAD_ROOT: ${{ runner.temp }}/msstore-upload
+          TMP: ${{ runner.temp }}/msstore-upload
+          TEMP: ${{ runner.temp }}/msstore-upload
         shell: bash
         run: |
           "${{ runner.temp }}/msstore/msstore.exe" publish "${{ runner.temp }}/msix/orbok.msix" \
@@ -316,6 +401,4 @@ jobs:
           TMP: ${{ runner.temp }}/msstore-upload
           TEMP: ${{ runner.temp }}/msstore-upload
         shell: bash
-        run: |
-          mkdir -p "$STORE_UPLOAD_ROOT"
-          bash scripts/store-release-notes.sh "${{ runner.temp }}/msix/orbok.msix" "${{ needs.verify.outputs.version }}"
+        run: bash scripts/store-release-notes.sh "${{ runner.temp }}/msix/orbok.msix" "${{ needs.verify.outputs.version }}"
