@@ -66,7 +66,8 @@ pub struct OrbokSettings {
     /// resolved to a concrete preset at startup.
     pub theme: String,
 
-    /// UI text scale (RFC-035). One of: `"default"` | `"large"` | `"larger"`.
+    /// UI text scale (RFC-035). One of: `"default"` | `"large"` |
+    /// `"larger"` | `"largest"`.
     pub text_scale: String,
 
     /// Whether to reduce motion (RFC-035). `true` suppresses non-essential
