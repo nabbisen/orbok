@@ -49,6 +49,22 @@ expect_message() {
     || { echo "FAIL: gate output must mention '$1'; got:" >&2; cat "$tmp/out" >&2; fail=1; }
 }
 
+# A sed -i that matches nothing (e.g. a hardcoded commit hash the real
+# metainfo no longer uses, after it moves on) silently no-ops: the
+# fixture stays unmutated, and the case "passes" for the wrong reason
+# -- it never actually exercised the gate. Fail loudly instead.
+sed_i_or_die() {
+  local pattern="$1" file="$2"
+  local before after
+  before="$(md5sum "$file")"
+  sed -i "$pattern" "$file"
+  after="$(md5sum "$file")"
+  if [ "$before" = "$after" ]; then
+    echo "FAIL: sed -i '$pattern' matched nothing in $file -- the fixture is stale" >&2
+    fail=1
+  fi
+}
+
 workspace_version="$(awk '/^\[/ { s = ($0 == "[workspace.package]"); next } s && /^version/ { gsub(/.*"|".*/, ""); print; exit }' "$repo_root/Cargo.toml")"
 
 # (a) The real Cargo.toml and metainfo pass together.
@@ -93,14 +109,14 @@ expect_message "is not a registered type value"
 
 # (g) A screenshot URL naming a missing tag fails (HANDOFF-065 §1 item 3).
 reset_fixture
-sed -i 's#/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/#/orbok/this-tag-does-not-exist/#' \
+sed_i_or_die 's#/orbok/985d4aa4cf25a6324ecc155b3521e0e9d4e040ba/#/orbok/this-tag-does-not-exist/#' \
   "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
 check "(g) a screenshot URL naming a missing tag fails" "fail" "$(run_gate)"
 expect_message "is neither a full 40-hex commit nor an existing tag"
 
 # (h) A screenshot URL naming a real commit but a missing file fails.
 reset_fixture
-sed -i 's#packaging/flatpak/screenshots/en-1-search-by-meaning.png#packaging/flatpak/screenshots/en-9-does-not-exist.png#' \
+sed_i_or_die 's#packaging/flatpak/screenshots/en-1-search-by-meaning.png#packaging/flatpak/screenshots/en-9-does-not-exist.png#' \
   "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
 check "(h) a screenshot URL naming a file the commit does not hold fails" "fail" "$(run_gate)"
 expect_message "does not hold"
@@ -109,7 +125,7 @@ expect_message "does not hold"
 #     raw.githubusercontent.com/<repo>/<ref>/<path> fails outright,
 #     rather than being silently skipped.
 reset_fixture
-sed -i 's#https://raw.githubusercontent.com/nabbisen/orbok/5371eb514f718f10ec5d7a54b3e7a8fa2106255b/packaging/flatpak/screenshots/en-1-search-by-meaning.png#https://example.com/en-1-search-by-meaning.png#' \
+sed_i_or_die 's#https://raw.githubusercontent.com/nabbisen/orbok/985d4aa4cf25a6324ecc155b3521e0e9d4e040ba/packaging/flatpak/screenshots/en-1-search-by-meaning.png#https://example.com/en-1-search-by-meaning.png#' \
   "$tmp/work/packaging/flatpak/io.github.nabbisen.orbok.metainfo.xml"
 check "(i) a screenshot URL not shaped like raw.githubusercontent.com/<repo>/<ref>/<path> fails" "fail" "$(run_gate)"
 expect_message "not of the form"
