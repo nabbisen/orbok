@@ -216,24 +216,26 @@ jobs:
       # is not on a fresh `flatpak run`'s PATH. `flatpak-builder --run`
       # re-enters the actual build environment (the SDK extension and
       # the manifest's own `append-path`), where `rustc` is the one the
-      # build itself used. --disable-rofiles-fuse: re-entering the
-      # build-dir a second time, after the main build already finished
-      # with it, fails to spawn rofiles-fuse in this container (found
-      # by running this for real, exit_status 256) -- the slower,
-      # fuse-free checkout this flag asks for is the one that works
-      # here, and either way this step is never load-bearing (the
-      # report, not the build or the lint, depends on it). The
-      # version's own text is flattened to one line, and the whole
-      # thing may still be empty or multi-word -- a multi-line value
-      # written straight to GITHUB_OUTPUT fails the run (found by
-      # running this for real too), so it goes through the `<<EOF`
-      # form every other multi-line output here already uses.
+      # build itself used. Found by running this for real (Review 344
+      # §3): in this container, `--run` fails to spawn rofiles-fuse,
+      # and `--disable-rofiles-fuse` -- the flag the main build above
+      # already passes -- is "Unknown option" to `--run`'s own, smaller
+      # argument parser, so there is no flag here to ask for the
+      # fuse-free checkout the main build gets. This is the review's
+      # own anticipated case ("otherwise say what it printed"): the
+      # step stays non-load-bearing and reports the real failure
+      # rather than the build or the lint. The version's own text is
+      # flattened to one line, and the whole thing may still be empty
+      # or multi-word -- a multi-line value written straight to
+      # GITHUB_OUTPUT fails the run (also found by running this for
+      # real), so it goes through the `<<EOF` form every other
+      # multi-line output here already uses.
       - name: the rust-stable SDK extension's own rustc version (for the report)
         id: toolchain
         if: always() && steps.build.outcome == 'success'
         run: |
           set +e
-          said="$(flatpak-builder --disable-rofiles-fuse --run flathub-build/build-dir flathub-build/io.github.nabbisen.orbok.yml rustc --version 2>&1)"
+          said="$(flatpak-builder --run flathub-build/build-dir flathub-build/io.github.nabbisen.orbok.yml rustc --version 2>&1)"
           rc=$?
           set -e
           said="$(printf '%s' "$said" | tr '\n' ' ')"
