@@ -9,11 +9,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-29
+
+### Security
+
+- `zbus` is updated to 5.19.1 (RUSTSEC-2026-0724).
+
 ### Changed
 
+- **Choices answer the arrow keys again.** Theme, text size, language,
+  search mode, the folder offer and a folder's own coverage move with
+  the arrow keys, as they did before 0.32.0. "By meaning", without a
+  model configured, is shown in its place as unavailable, and the arrow
+  keys skip over it.
+- Disabled buttons, chips and controls are drawn legibly, with a slash,
+  not faded.
+- A pressed control shows a ring.
+- Tab now reaches the Close button in the startup-failure window too.
+- Toasts grow with larger text and move aside from the control the
+  keyboard is on.
+- **"Follow system" uses a high-contrast theme** when the system itself
+  asks for more contrast.
 - Dependency licences and sources are checked with `cargo-deny` on every
   change (RFC-067): MPL-2.0 and permissive licences only, never GPL or
   LGPL; crates.io only.
+
+### Fixed
+
+- Controls that did not fit (a dialog taller than the window, a row too
+  narrow) were invisible but could still be pressed. Dialogs and side
+  bars now scroll, and long names are shown whole.
+- The settings reference named keys `settings.json` does not have.
+
+### For maintainers
+
+- The Flatpak is built and linted on CI, for x86_64 and aarch64 (RFC-065
+  Amendment 3).
+- A release tag now publishes the GitHub Release, the crates and the
+  Store submission (RFC-068).
 
 ## [0.32.0] — 2026-12-15
 

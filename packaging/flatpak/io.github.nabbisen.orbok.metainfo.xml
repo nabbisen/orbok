@@ -159,6 +159,20 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.33.0" date="2026-12-29">
+      <description>
+        <ul>
+          <li>Choices answer the arrow keys again, including search mode; "by meaning" without a model is shown as unavailable and the arrows skip it.</li>
+          <li>Disabled buttons, chips and controls are drawn legibly, with a slash, not faded.</li>
+          <li>A pressed control shows a ring.</li>
+          <li>Tab now reaches the Close button on the startup-failure screen too.</li>
+          <li>Toasts grow with larger text and move aside from the control the keyboard is on.</li>
+          <li>"Follow system" uses a high-contrast theme when the system itself asks for more contrast.</li>
+          <li>Fixed: a dialog or side bar taller or narrower than its window could hide buttons that could still be pressed. They now scroll, and long names are shown whole.</li>
+          <li>Security: a dependency (zbus) is updated for an advisory.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.32.0" date="2026-12-15">
       <description>
         <ul>
