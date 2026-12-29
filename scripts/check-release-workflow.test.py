@@ -124,6 +124,48 @@ mutation(
     "uses: actions/checkout@v4",
 )
 
+# (k) flathub-evidence named in another job's needs: -- it must never block.
+mutation(
+    "flathub-evidence put in another job's needs:",
+    "flathub-evidence-blocks",
+    "needs: [verify, archive, msix]\n",
+    "needs: [verify, archive, msix, flathub-evidence]\n",
+)
+
+# (l) a cargo build/publish without --locked.
+mutation(
+    "cargo build without --locked",
+    "cargo-not-locked",
+    "run: cargo build --release --locked --package orbok",
+    "run: cargo build --release --package orbok",
+)
+
+# (m) a github.* value interpolated directly into run: text.
+mutation(
+    "github.ref_name interpolated directly into run: text",
+    "github-context-injection",
+    'run: bash scripts/check-release-authorization.sh "$TAG" "origin/main"',
+    'run: bash scripts/check-release-authorization.sh "${{ github.ref_name }}" "origin/main"',
+)
+
+# (n) the msstore-publish step loses TMP, so its Upload.zip lands
+# somewhere the notes step never looks (Review 344 §2.1's own first
+# mutation to prove).
+mutation(
+    "the msstore-publish step is missing TMP",
+    "upload-zip-race",
+    '          STORE_UPLOAD_ROOT: ${{ runner.temp }}/msstore-upload\n          TMP: ${{ runner.temp }}/msstore-upload\n          TEMP: ${{ runner.temp }}/msstore-upload\n        shell: bash\n        run: |\n          "${{ runner.temp }}/msstore/msstore.exe" publish',
+    '          STORE_UPLOAD_ROOT: ${{ runner.temp }}/msstore-upload\n          TEMP: ${{ runner.temp }}/msstore-upload\n        shell: bash\n        run: |\n          "${{ runner.temp }}/msstore/msstore.exe" publish',
+)
+
+# (o) store-rehearsal gains an environment -- it must never need one.
+mutation(
+    "store-rehearsal names an environment",
+    "store-rehearsal-isolation",
+    "  store-rehearsal:\n    name: Store scripts rehearsal (Windows)\n    runs-on: windows-latest\n    timeout-minutes: 20\n    permissions:\n      contents: read\n",
+    "  store-rehearsal:\n    name: Store scripts rehearsal (Windows)\n    runs-on: windows-latest\n    timeout-minutes: 20\n    environment: microsoft-store\n    permissions:\n      contents: read\n",
+)
+
 # (j) baseline: the real, unmutated file passes.
 code, output = run(original)
 if code != 0:

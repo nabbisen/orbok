@@ -33,6 +33,9 @@ EXPECTED_NEEDS = {
 }
 
 SHA_PIN = re.compile(r"^[^@]+@[0-9a-f]{40}(\s|$)")
+LOCAL_WORKFLOW = re.compile(r"^\./")
+GITHUB_CONTEXT_IN_RUN = re.compile(r"\$\{\{\s*github\.(ref_name|head_ref|event\.[A-Za-z0-9_.]*)\s*\}\}")
+CARGO_UNLOCKED = re.compile(r"\bcargo\s+(build|publish)\b(?![^\n]*--locked)")
 
 
 class Problems(list):
@@ -48,6 +51,8 @@ def all_run_steps(job):
 
 def all_uses(doc):
     for job in doc.get("jobs", {}).values():
+        if "uses" in job:
+            yield job, job["uses"]
         for step in job.get("steps", []) or []:
             if "uses" in step:
                 yield job, step["uses"]
@@ -148,10 +153,97 @@ def check(doc):
                     f"store-check runs something beyond sign-in/apps get: {run.strip()[:120]!r}",
                 )
 
-    # 10. an action not pinned to a full commit SHA.
+    # 10. an action not pinned to a full commit SHA. A local reusable
+    # workflow (./.github/workflows/x.yml) is exempt -- it always runs
+    # at the exact commit of the run calling it, no separate supply
+    # chain to pin against.
     for job, uses in all_uses(doc):
+        if LOCAL_WORKFLOW.match(uses):
+            continue
         if not SHA_PIN.match(uses):
             problems.add("unpinned-action", f"'{uses}' is not pinned to a full commit SHA")
+
+    # 11 (Review 344 §2.5): nothing may `needs:` flathub-evidence --
+    # RFC-065's own "evidence only" must hold inside release.yml too.
+    for name, job in jobs.items():
+        needs = job.get("needs", [])
+        if isinstance(needs, str):
+            needs = [needs]
+        if "flathub-evidence" in needs:
+            problems.add("flathub-evidence-blocks", f"'{name}' needs flathub-evidence -- it must never block anything")
+
+    # 12 (Review 344 §2.4.1): every cargo build/publish in release.yml's
+    # own run: text carries --locked.
+    for job_name, job in jobs.items():
+        for run in all_run_steps(job):
+            for m in CARGO_UNLOCKED.finditer(run):
+                problems.add(
+                    "cargo-not-locked",
+                    f"'{job_name}' runs `cargo {m.group(1)}` without --locked on the same line: {run.strip()[:120]!r}",
+                )
+
+    # 13 (Review 344 §2.4.3): a github.* value that is any caller's to
+    # choose (a branch/tag name, a PR title, ...) must never be
+    # interpolated directly into run: text -- pass it through env:
+    # instead, as every secret here already is.
+    for job_name, job in jobs.items():
+        for run in all_run_steps(job):
+            m = GITHUB_CONTEXT_IN_RUN.search(run)
+            if m:
+                problems.add(
+                    "github-context-injection",
+                    f"'{job_name}' interpolates {m.group(0)} directly into run: text -- pass it through env: instead",
+                )
+
+    # 14 (Review 344 §2.1): `publish`'s msstore-publish step and its
+    # notes step must agree on TMP/TEMP/STORE_UPLOAD_ROOT, and a step
+    # before both must create that directory -- otherwise the CLI's
+    # Upload.zip lands somewhere the notes step never looks.
+    publish_job = jobs.get("publish")
+    if publish_job is not None:
+        steps = publish_job.get("steps", []) or []
+        msstore_publish_idx = next(
+            (i for i, s in enumerate(steps) if "msstore" in s.get("run", "") and "publish" in s.get("run", "") and "--noCommit" in s.get("run", "")),
+            None,
+        )
+        notes_idx = next(
+            (i for i, s in enumerate(steps) if "store-release-notes.sh" in s.get("run", "")),
+            None,
+        )
+        if msstore_publish_idx is None:
+            problems.add("upload-zip-race", "'publish' has no step running `msstore publish ... --noCommit`")
+        if notes_idx is None:
+            problems.add("upload-zip-race", "'publish' has no step running store-release-notes.sh")
+        if msstore_publish_idx is not None and notes_idx is not None:
+            publish_env = steps[msstore_publish_idx].get("env", {}) or {}
+            notes_env = steps[notes_idx].get("env", {}) or {}
+            keys = ("TMP", "TEMP", "STORE_UPLOAD_ROOT")
+            missing = [k for k in keys if k not in publish_env or k not in notes_env]
+            if missing:
+                problems.add("upload-zip-race", f"'publish': {missing} must be set on both the msstore-publish step and the notes step")
+            else:
+                mismatched = [k for k in keys if publish_env[k] != notes_env[k]]
+                if mismatched:
+                    problems.add("upload-zip-race", f"'publish': {mismatched} differ between the msstore-publish step and the notes step")
+                elif publish_env["TMP"] != publish_env["STORE_UPLOAD_ROOT"]:
+                    problems.add("upload-zip-race", "'publish': TMP/TEMP are not equal to STORE_UPLOAD_ROOT")
+            creates_dir = any(
+                "mkdir" in s.get("run", "") and "STORE_UPLOAD_ROOT" in s.get("run", "")
+                for s in steps[:msstore_publish_idx]
+            )
+            if not creates_dir:
+                problems.add("upload-zip-race", "'publish' has no step before msstore-publish that creates $STORE_UPLOAD_ROOT")
+
+    # 15 (Review 344 §2.2): store-rehearsal must not name an
+    # environment or read a secret -- it runs on every event, with no
+    # Store credentials anywhere near it.
+    store_rehearsal = jobs.get("store-rehearsal")
+    if store_rehearsal is not None:
+        if store_rehearsal.get("environment") is not None:
+            problems.add("store-rehearsal-isolation", "'store-rehearsal' names an environment")
+        text = yaml.dump(store_rehearsal)
+        if "secrets." in text:
+            problems.add("store-rehearsal-isolation", "'store-rehearsal' references secrets.* somewhere")
 
     return problems
 

@@ -97,6 +97,25 @@ jobs:
       - name: release workflow structural gate (HANDOFF-068 §3, RFC-068 §3.6)
         run: python3 scripts/check-release-workflow.py .github/workflows/release.yml
 
+      # Review 343 §2.1: the hard, tag-only gate itself only runs inside
+      # release.yml's own `verify` job (a real one on every PR here would
+      # turn red between releases, which is the whole reason it is a
+      # warning everywhere but a tag). Only its self-test belongs here.
+      - name: release date gate self-test (Review 343 §2.1)
+        run: bash scripts/check-release-date.test.sh
+
+      # Review 344 §2.4.2: exercised for real inside release.yml's own
+      # `release` job, against the real `gh`; only its self-test (a fake
+      # `gh`) belongs in the fast gate.
+      - name: existing-release comparison gate self-test (Review 344 §2.4.2)
+        run: bash scripts/check-existing-release.test.sh
+
+      # Review 344 §2.3: exercised for real against the real `msstore` on
+      # Windows inside release.yml's `store-check`/`store-rehearsal` jobs;
+      # only its self-test (a fake `msstore`) belongs in the fast gate.
+      - name: store-check.sh self-test (Review 344 §2.3)
+        run: bash scripts/store-check.test.sh
+
       - name: unit tests (no GUI crates)
         env:
           ORBOK_DATA_DIR: /tmp/orbok-ci
