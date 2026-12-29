@@ -135,3 +135,18 @@ needed.
   showed that.
 - ~~Criterion 3 has no automated assertion yet~~ — added after closing,
   2026-12-15 (Task 160, `fb76569`); see criterion 3.
+
+## Follow-up after closing (HANDOFF-066 follow-up, accepted 2026-12-29)
+
+`rfcs/handoffs/HANDOFF-066-follow-up-snora-0.74.md` brought back what RFC-066 had to give up in 0.32.0, through snora 0.69 → 0.77. It ships in 0.33.0.
+
+- **Choices have arrow keys again.** `components::choice` is a `radio_group`; the search mode's "By meaning", without a model, is a disabled option the arrows skip.
+  - Every option's 44 px floor is checked in the layout matrix, by click probe, in both locales and at every window size. The mutation was made on orbok's real floor (`theme.rs` `targets.min` 44 → 36: 10 failures; Review 341).
+  - Arrow movement itself is snora's: in snora 0.76 a click does not focus a control, so `iced_test` cannot reach it. orbok's own part, the disabled set, is tested (Review 340).
+- **Disabled controls are legible, with a slash, not faded** (snora 0.73/0.74). Controls that did not fit were invisible yet pressable; they no longer are (snora 0.76).
+- **"Follow system" chooses high contrast** when the system asks for more contrast (`system-appearance`; four-row table tested). The Settings hint and `docs/src/intermediate/settings.md` say so in plain words.
+- **Tab is answered by `render` itself** (snora 0.77). The startup-failure window is wrapped in `answer_tab`. Both are proven headless by `event::Status::Captured`, with a mutation.
+- **Per-row controls carry ids from their row's key,** unique on the page, tested with two rows per page.
+- Reviews 339–341 and 345.
+
+**Still not met:** criterion 2's real-window pass, as above. A real-window Tab check joins it, behind Owner Task 007.
