@@ -210,32 +210,37 @@ jobs:
           upload-artifact: false
           verbose: true
 
-      # Review 343 §2.2: a bare `flatpak run --command=rustc
-      # org.freedesktop.Sdk//26.08` runs outside the build -- the
-      # rust-stable SDK extension flatpak-builder pulled for this build
-      # is not on a fresh `flatpak run`'s PATH. `flatpak-builder --run`
-      # re-enters the actual build environment (the SDK extension and
-      # the manifest's own `append-path`), where `rustc` is the one the
-      # build itself used. Found by running this for real (Review 344
-      # §3): in this container, `--run` fails to spawn rofiles-fuse,
-      # and `--disable-rofiles-fuse` -- the flag the main build above
-      # already passes -- is "Unknown option" to `--run`'s own, smaller
-      # argument parser, so there is no flag here to ask for the
-      # fuse-free checkout the main build gets. This is the review's
-      # own anticipated case ("otherwise say what it printed"): the
-      # step stays non-load-bearing and reports the real failure
-      # rather than the build or the lint. The version's own text is
-      # flattened to one line, and the whole thing may still be empty
-      # or multi-word -- a multi-line value written straight to
-      # GITHUB_OUTPUT fails the run (also found by running this for
-      # real), so it goes through the `<<EOF` form every other
-      # multi-line output here already uses.
-      - name: the rust-stable SDK extension's own rustc version (for the report)
+      # Review 343 §2.2 first tried a bare `flatpak run --command=rustc
+      # org.freedesktop.Sdk//26.08` (outside the build; wrong PATH), then
+      # `flatpak-builder --run` (re-enters the build environment, but
+      # Review 344 §3 found for real that `--run` cannot spawn
+      # rofiles-fuse in this container, and its own smaller argument
+      # parser rejects `--disable-rofiles-fuse`, the flag that would ask
+      # for the fuse-free checkout the main build above already gets).
+      #
+      # Task 162 §4 / Review 345 §2's cheaper way: ask the real build for
+      # its own rustc, not a later, separate re-entry. The test manifest
+      # (`packaging/flatpak/test/io.github.nabbisen.orbok.yml`) now runs
+      # `rustc --version` as its first build command and writes the
+      # answer into `/app/share/orbok-build-evidence/rustc-version.txt`
+      # -- part of the build's own output, so it survives in the
+      # exported OSTree repo (`repo-dir`) above even though
+      # flatpak-builder cleans up the module's build directory itself.
+      # `ostree cat` reads it from there, at the ref the build step
+      # exported to (`app/<app-id>/<arch>/<branch>`; the action's own
+      # default branch, "master", unset here, matches). Confirmed
+      # directly (not assumed) against a trivial local build: `ostree
+      # cat <repo> <ref> /files/share/<dir>/<file>` is the file's path
+      # inside the commit, one level under `/files` for everything a
+      # module installs under `/app`.
+      - name: the real build's own rustc version (for the report)
         id: toolchain
         if: always() && steps.build.outcome == 'success'
         run: |
           set +e
-          said="$(flatpak-builder --run flathub-build/build-dir flathub-build/io.github.nabbisen.orbok.yml rustc --version 2>&1)"
+          said="$(ostree --repo=flathub-build/repo cat \
+            "app/io.github.nabbisen.orbok/${{ matrix.arch }}/master" \
+            /files/share/orbok-build-evidence/rustc-version.txt 2>&1)"
           rc=$?
           set -e
           said="$(printf '%s' "$said" | tr '\n' ' ')"

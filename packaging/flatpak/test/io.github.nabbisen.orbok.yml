@@ -40,6 +40,14 @@ modules:
     # RUSTFLAGS/CARGO_BUILD_RUSTFLAGS is set anywhere in this environment,
     # so cargo's own default applies.
     build-commands:
+      # Task 162 §4 / Review 345 §2: `flatpak-builder --run` cannot
+      # re-enter this build after the fact (rofiles-fuse cannot spawn in
+      # the Flathub-infra CI container -- Review 343 §2.2/344 §3). The
+      # cheaper way: ask the real build's own rustc, not a later `--run`,
+      # and leave the answer where the build's own output (the OSTree
+      # repo) already carries it. Not part of the real app; this is the
+      # test manifest, never submitted.
+      - sh -c 'mkdir -p /app/share/orbok-build-evidence && rustc --version > /app/share/orbok-build-evidence/rustc-version.txt'
       - cargo build --release --locked --offline -p orbok
       - install -Dm755 target/release/orbok /app/bin/orbok
       - install -Dm644 packaging/linux/io.github.nabbisen.orbok.desktop
