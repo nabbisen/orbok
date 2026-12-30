@@ -35,10 +35,10 @@ process uses only that context — see
 `crates/app/src/runtime_context.rs`/`crates/app/src/runtime_storage.rs`.
 Two points worth knowing when touching this area:
 
-- Standard mode's settings live in the platform config directory, separate
-  from `ORBOK_DATA_DIR` (which only affects catalog/cache/models). Portable
-  mode relocates settings alongside everything else under `./orbok-data/` —
-  the two modes are not symmetric in what `ORBOK_DATA_DIR` covers.
+- Without an override, standard mode keeps settings in the platform config
+  directory and everything else in the platform data directory. A non-empty
+  `ORBOK_DATA_DIR` relocates the **whole profile**, settings included
+  (RFC-054), as portable mode does under `./orbok-data/`.
 - `--portable` combined with a non-empty `ORBOK_DATA_DIR` fails closed
   (rejected during argument resolution, before any profile filesystem
   access) rather than one silently winning. An absent or empty
@@ -90,10 +90,10 @@ orbok uses Rust 2018+ module layout throughout:
 ## Packaging (RFC-051)
 
 ```sh
-bash scripts/package.sh 0.17.0
-# Produces dist/orbok-0.17.0.tar.gz and dist/orbok-0.17.0.tar.gz.sha256
+bash scripts/package.sh X.Y.Z   # the workspace version
+# Produces dist/orbok-X.Y.Z.tar.gz and dist/orbok-X.Y.Z.tar.gz.sha256
 
-bash scripts/verify-release-archive.sh dist/orbok-0.17.0.tar.gz
+bash scripts/verify-release-archive.sh dist/orbok-X.Y.Z.tar.gz
 # Independently re-derives the expected file set from `git ls-tree` plus
 # scripts/release-path-policy.sh -- never from package.sh's own output --
 # and checks Cargo.lock is present and coherent (`cargo metadata --locked`

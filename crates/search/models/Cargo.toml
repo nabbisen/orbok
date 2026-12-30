@@ -1,6 +1,6 @@
 [package]
 name        = "orbok-models"
-description = "orbok local AI model registry types and embedding model trait (RFC-008, RFC-012)"
+description = "orbok local AI model types, the embedding model trait, and the default model's trust root and download plan (RFC-008, RFC-012, RFC-050)"
 readme      = "../../../README.md"
 version.workspace       = true
 edition.workspace       = true

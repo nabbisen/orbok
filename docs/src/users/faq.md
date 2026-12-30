@@ -19,9 +19,9 @@ enter the folder of a model you already have (see Local AI Models). The **Models
 
 **How do I free up disk space?**
 Open the **Storage** view and press a button under **Safe cleanup**:
-**Clear temporary previews**, **Clear old search results**, **Clear extracted
-text**, or **Remove old data from updated files**. Your folders and search
-data stay. **Reset saved app data...** goes further: it removes your
+**Clear extracted text** frees the most; **Remove old data from updated
+files** frees what earlier versions of changed files left. Your folders and
+search data stay. **Reset saved app data...** goes further: it removes your
 registered folders and all search data, so you would add your folders
 again. Your files are never changed or deleted.
 
@@ -33,9 +33,11 @@ folder selected) without waiting for a restart.
 
 **How do I search Japanese text?**
 Just type normally. orbok detects CJK characters and uses the trigram index
-automatically. Full-width ASCII letters and digits are normalized to half-width;
-half-width katakana is not.
+automatically. Full-width ASCII letters and digits are normalized to
+half-width; half-width katakana is not normalized.
 
 **Can I use orbok on a server without a display?**
-Yes. Run `orbok --check` to validate the backend. Use the orbok-workers
-library crate to drive indexing and search programmatically.
+`orbok --check` validates the backend without a display, for CI and
+servers. orbok itself is a desktop application. Its library crates are
+published (`orbok-workers` for indexing, `orbok-search` for search), but
+they are built for orbok and promise no stable API.

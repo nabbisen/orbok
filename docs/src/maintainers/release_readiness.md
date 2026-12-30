@@ -18,8 +18,9 @@ This document defines the release gates and QA checklist for orbok releases.
 
 ## Current Blocking Gates
 
-These are the gates treated as release-blocking for the active post-v0.24
-readiness track:
+These are the gates treated as release-blocking for every release. CI runs
+them on every push; `release.yml`'s `verify` job refuses a tag whose commit
+lacks a green CI run and a green `release-checks.yml` run (RFC-068):
 
 - `cargo fmt --all --check` — zero formatting violations across the workspace.
 - `cargo clippy --workspace --all-targets -- -D warnings` — zero clippy
@@ -35,6 +36,18 @@ readiness track:
   `ORBOK_DATA_DIR=<fresh-temp-dir> cargo run -p orbok -- --check` exits 0.
 - Feature matrix — `cargo check -p orbok-embed --features tract` passes for
   the workspace's only currently declared package feature.
+- MSRV (RFC-053) — `cargo check --workspace --locked --all-targets` on Rust
+  1.91, the declared `rust-version`. The other gate jobs pin 1.98.1;
+  `release` stays on `@stable` on purpose, so a new lint surfaces early.
+- Migration integrity (RFC-062 §7) — no released migration is edited, and the
+  schema guard holds.
+- Packaging metadata — the Store manifest's version matches the workspace
+  (Task 061), the AppStream metainfo and desktop entry validate strictly
+  (Task 137, HANDOFF-065), and every published crate can be published
+  (Task 159).
+- Release workflow structure (RFC-068 §3.6) —
+  `scripts/check-release-workflow.py` holds `release.yml` to its rules, each
+  proven by a mutation in its self-test.
 - RFC lifecycle integrity — `bash scripts/check-rfc-lifecycle.sh` verifies that
   status fields, folder placement, index links, and RFC numbers remain coherent.
 - Design-token gate (RFC-032/052 §5) — `bash scripts/check-design-tokens.sh`
@@ -86,35 +99,38 @@ review before a release is cut.
 | Supply-chain vulnerability baseline | `security` job: `audit dependencies` | None. |
 | Audit ignore-list integrity | `security` job: self-test + gate | None. |
 | Dependency licence and source policy (RFC-067) | `security` job: self-test + `cargo deny check licenses sources` | None. |
-| Release archive checks | `release` job: `release archive checks` | Publishing the archive and checksum remains manual. |
+| Release archive checks | `release` job: `release archive checks` | None. `release.yml` builds, verifies and publishes the archive and checksum on a tag (RFC-068). |
+| MSRV (RFC-053) | `msrv` job, Rust 1.91 | None. |
+| Migration integrity (RFC-062) | `fast` job: self-test + gate | None. |
+| Store manifest version, Linux metadata, publishable crates | `fast` job: self-test + gate for each | None. |
+| Release workflow structure (RFC-068) | `fast` job: self-test + gate, and the release-date, existing-release and `store-check.sh` self-tests | None. |
+| MSIX packs | `cross` job (Windows): `pack MSIX (unsigned, not installed)` | The signed install on a real machine is the owner's (Store section below). |
+| Real model, upgrade, Flatpak | `release-checks.yml` (run by hand on the candidate commit): the real model download, the model-backed tests, the upgrade pass from the previous release, and the Flatpak rehearsal (x86_64 and aarch64) | `verify` requires it green on the tagged commit. |
 
-## Known Gate Coverage Limitation — RFC-050 durability
+## Known Gate Coverage Limitation — RFC-050 Windows volumes
 
-**RFC-050's crash-recovery and cross-process concurrency guarantees are verified
-by design review and manual invocation, not by any gate.** Stating this
-explicitly because the only other signal is the `3 ignored` line printed by every
-`cargo test --workspace --lib` run, which is easy to stop reading.
+**Two RFC-050 tests never run in CI**, because they need fixtures CI does not
+provide:
 
-The following tests never execute in CI or in a default `cargo test`:
-
-| Test | Location | Why excluded |
+| Test | Location | Needs |
 |---|---|---|
-| `crash_injection_child` | `crates/pipeline/workers/src/model_delivery.rs` | `#[ignore]` — separate-process helper |
-| `proxy_client_child` | `crates/pipeline/workers/src/model_delivery.rs` | `#[ignore]` — separate-process helper |
-| `lifecycle_interleaving_child` | `crates/pipeline/workers/src/model_lifecycle.rs` | `#[ignore]` — separate-process helper |
-| `real_distinct_supported_volumes_are_rejected` | `model_durability/tests.rs` | needs `ORBOK_TEST_WINDOWS_SECONDARY_SUPPORTED_ROOT` on a second fixed NTFS/ReFS volume |
-| `junction_into_real_unsupported_storage_is_rejected_before_following` | `model_durability/tests.rs` | needs `ORBOK_TEST_WINDOWS_UNSUPPORTED_LOCAL_ROOT` on removable/FAT/exFAT storage |
+| `real_distinct_supported_volumes_are_rejected` | `crates/pipeline/workers/src/model_durability/tests.rs` | `ORBOK_TEST_WINDOWS_SECONDARY_SUPPORTED_ROOT` on a second fixed NTFS/ReFS volume |
+| `junction_into_real_unsupported_storage_is_rejected_before_following` | same | `ORBOK_TEST_WINDOWS_UNSUPPORTED_LOCAL_ROOT` on removable/FAT/exFAT storage |
 
-What *is* continuously verified: the `cross` job runs the RFC-050 lifecycle
-matrix and the abrupt-exit recovery matrix natively on Linux, macOS, and
-Windows.
+A regression in those two Windows paths would turn no gate red. Closing this
+means provisioning the two fixtures.
 
-**Consequence for release decisions.** RFC-050 is Implemented, but a regression
-in the crash-injection, proxy, or lifecycle-interleaving paths would not turn any
-gate red. Do not treat a green pipeline as evidence for those specific
-guarantees. Closing this means running the separate-process helpers in CI and
-provisioning the two Windows volume fixtures; until then the limitation is
-recorded rather than implied.
+*Corrected 2026-12-30.* This section used to list three more tests as never
+run: `crash_injection_child`, `proxy_client_child` and
+`lifecycle_interleaving_child`. They are `#[ignore]`d because they are
+separate-process helpers, and non-ignored parent tests launch them and assert
+on what they do:
+`abrupt_process_exit_at_each_durability_boundary_recovers_coherently` and
+`credential_bearing_proxy_environment_cannot_influence_routing`
+(`model_delivery.rs`), and the lifecycle tests that use
+`lifecycle_child_command` (`model_lifecycle.rs`). CI runs those parents in
+`release` (`cargo test --workspace --lib`) and in `cross` on all three
+platforms.
 
 ## Future Gate Alignment
 
@@ -262,10 +278,11 @@ showing:
 - p99 search latency ≤ 200 ms on a 1,000-document corpus
 - indexing throughput ≥ 10 files/s on a modern laptop
 
-Current v0.23 keyword-only evidence is tracked in
-[`benchmark_report.md`](benchmark_report.md). The latest 1,000-document
-release-mode keyword-only snapshot meets recall, p99 latency, and indexing
-throughput targets. Real-model v1.0 validation uses the same benchmark command
+No current evidence meets these targets with the real model: the last run
+(2026-08-11) failed indexing throughput (4.8 files/s). See
+[`benchmark_report.md`](benchmark_report.md) and
+[`v1_0_readiness.md`](v1_0_readiness.md). The keyword-only snapshot there is
+from v0.23 and predates the current keyword query. Real-model v1.0 validation uses the same benchmark command
 with
 `--features orbok-embed/tract -- --model-dir <model-dir> --expect-mode hybrid-real-model`
 and remains a separate required evidence item. Its JSON report must show
@@ -583,9 +600,7 @@ Uninstalls the test app and removes its own data folder.
 release once `STORE_PUBLISH` is `true`; use this section by hand only
 if that workflow cannot run.
 
-**Manual — no `store-submit.yml`-style workflow exists for this project**
-(Task 129's own scope: CI automation for either channel is excluded for
-now). Run from a Windows machine, with the Windows SDK installed (for
+By hand, run from a Windows machine, with the Windows SDK installed (for
 `makeappx.exe`) and PowerShell.
 
 ### Before you start: build from the tag, not from `main`

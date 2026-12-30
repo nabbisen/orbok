@@ -1,5 +1,53 @@
 # Dependency Audit
 
+## Current policy (2026-12-30)
+
+- **Advisories:** `cargo audit --deny warnings` in CI's Security gate on every
+  push, against the RustSec database. Waivers live in `.cargo/audit.toml`,
+  each with its reason; `scripts/check-audit-ignores.sh` fails when a waiver
+  no longer matches an advisory against `Cargo.lock` (Task 044). Six ids are
+  waived today.
+- **Licences and sources:** `cargo deny check licenses sources` (RFC-067):
+  permissive licences and MPL-2.0 only, never GPL or LGPL; crates.io only.
+- **MSRV:** Rust 1.91, built by CI's `msrv` job (RFC-053).
+- **Versions:** `Cargo.lock` is the record of what is used; this page does
+  not keep a version table, because one goes stale with the next update. A
+  new advisory or toolchain change turning the next push red is intended;
+  it is fixed when found.
+
+The log below is newest first. Its version tables are snapshots of their
+date.
+
+## 2026-12-29 Task 161: zbus 5.19.1 (RUSTSEC-2026-0724)
+
+`zbus` moved to 5.19.1, which fixes RUSTSEC-2026-0724, with `cargo update`
+inside the existing `^5` requirement (commit `b68c6ea`). An ignore entry was
+first proposed and refused: an advisory with a patched version inside the
+requirement is updated, never waived. `zbus` reaches orbok through `rfd` (the
+folder picker's portal), through `mundy` (iced's and snora's system
+appearance), and directly from the `orbok` crate.
+
+## 2026-09-16 to 2026-12-15: recorded in the CHANGELOG only
+
+Dependency changes in 0.26.0–0.32.0 (among them SQLite 3.54.1 for
+CVE-2026-119375 once Task 145 removed the keyword-search slowdown, rustls and
+`url` advisories, localcache 0.26, rusqlite 0.41, and snora 0.49 → 0.69) are
+in `CHANGELOG.md` under each release's Security and Changed sections, not
+here. This log resumes with RFC-067.
+
+## 2026-12-02 RFC-067: the cargo-deny deferral ends
+
+The 2026-07-11 deferral below asked for a written licence and source policy
+before `cargo deny check` could become a gate. `rfcs/done/
+067-dependency-licences-and-sources.md` is that policy, accepted by the
+owner the same day: Apache-2.0 and the usual permissive licences, plus
+MPL-2.0; never GPL or LGPL; crates.io only. `deny.toml` holds it, CI's
+Security gate runs `cargo deny check licenses sources` on every push, and
+`scripts/check-deny-policy.test.sh` proves the gate actually rejects a
+crate it shouldn't allow. `cargo-audit` stays the one advisory check and
+waiver list — `cargo-deny`'s own advisory and duplicate-version checks are
+not enabled (RFC-067 §3.4, §3.5).
+
 ## 2026-09-15 Task 044: snora 0.49, five waivers retired, an ignore-list gate
 
 `snora` moved `0.46.0 → 0.49.0` (the five snora crates and nothing else). Three
@@ -113,19 +161,6 @@ declared 1.85 independent of this change. See
 Exactly one `rusqlite` and one `libsqlite3-sys` resolve (`cargo tree -d`),
 preserving RFC-002 §16's single-`libsqlite3-sys` rule.
 
-## 2026-12-02 RFC-067: the cargo-deny deferral ends
-
-The 2026-07-11 deferral below asked for a written licence and source policy
-before `cargo deny check` could become a gate. `rfcs/accepted/
-067-dependency-licences-and-sources.md` is that policy, accepted by the
-owner the same day: Apache-2.0 and the usual permissive licences, plus
-MPL-2.0; never GPL or LGPL; crates.io only. `deny.toml` holds it, CI's
-Security gate runs `cargo deny check licenses sources` on every push, and
-`scripts/check-deny-policy.test.sh` proves the gate actually rejects a
-crate it shouldn't allow. `cargo-audit` stays the one advisory check and
-waiver list — `cargo-deny`'s own advisory and duplicate-version checks are
-not enabled (RFC-067 §3.4, §3.5).
-
 ## 2026-07-11 cargo-deny deferral (historical)
 
 `cargo-deny` remains advisory for the active post-v0.24/v1.0 readiness track.
@@ -174,7 +209,7 @@ Performed manually against crates.io / docs.rs.
 `openssl-sys` compile issues; the index was queried via `cargo update
 --verbose` and `cargo generate-lockfile`.)
 
-## Direct workspace dependencies
+### Direct workspace dependencies
 
 | Crate | Locked | Latest | Status |
 |---|---|---|---|
@@ -192,7 +227,7 @@ Performed manually against crates.io / docs.rs.
 | **lopdf** | **0.42.0** | **0.42.0** | ✅ upgraded from 0.41 for RustSec baseline |
 | **sha2** | **0.11.0** | **0.11.0** | ✅ upgraded from 0.10 |
 
-## Added after initial audit
+### Added after initial audit
 
 | Crate | Locked | Notes |
 |---|---|---|
@@ -203,21 +238,21 @@ Performed manually against crates.io / docs.rs.
 | iced_test | 0.14 (dev) | Headless view smoke tests |
 | tokenizers | 0.23.1 | Optional under `orbok-embed/tract`; `default-features = false` with `fancy-regex` instead of native `onig` |
 
-## Deferred upgrades (intentional)
+### Deferred upgrades (intentional)
 
 | Crate | Locked | Available | Reason deferred |
 |---|---|---|---|
 | zip | 2.4.2 | 8.6.0 | Breaking API rewrite across 6 major versions; `FileOptions` → `SimpleFileOptions` → new builder API. Spec `"2"` is intentional. Upgrade when time allows full API migration. |
 | generic-array | 0.14.7 | 0.14.9 | Pinned to exact `=0.14.7` by a transitive dep; cannot unilaterally update. |
 
-## Author-owned crates (check with nabbisen)
+### Author-owned crates (check with nabbisen)
 
 | Crate | Locked | Notes |
 |---|---|---|
 | localcache | 0.21.1 | Current line as of RFC-053 Slice 2 (2026-08-02); no schema migration required — `cache_err`'s blanket `to_string()` mapping absorbed 0.21.0's error-enum changes with no `.rs` edits. |
 | app-json-settings | 2.0.3 | Pending `.with_app_name("orbok")` builder consideration (see `settings.rs` note). |
 
-## Dual-version transitive deps (normal, no action)
+### Dual-version transitive deps (normal, no action)
 
 - `sha2`: 0.10.9 (transitive cryptography chain) + 0.11.0 (orbok direct)
 - `thiserror`: 1.0.69 (transitive) + 2.0.18 (orbok direct)

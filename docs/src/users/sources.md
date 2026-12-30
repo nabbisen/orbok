@@ -11,7 +11,9 @@ When a folder may contain private files (for example `.ssh`, `.gnupg` or
 orbok asks first: "Add a folder that may contain private files?".
 Nothing is saved or prepared until you choose **Add anyway**; **Cancel** (or
 Escape) adds nothing. You can remove a folder at any time with **Remove from
-orbok** in **Folders**.
+orbok** in **Folders**, or by selecting it and pressing `Delete` (orbok asks
+first). Your files are not touched; see [Storage and
+Cleanup](storage.md#when-a-folder-or-a-file-is-gone) for what orbok removes.
 
 ## What a folder covers
 

@@ -30,9 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keyboard is on.
 - **"Follow system" uses a high-contrast theme** when the system itself
   asks for more contrast.
-- Dependency licences and sources are checked with `cargo-deny` on every
-  change (RFC-067): MPL-2.0 and permissive licences only, never GPL or
-  LGPL; crates.io only.
 
 ### Fixed
 
@@ -40,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   narrow) were invisible but could still be pressed. Dialogs and side
   bars now scroll, and long names are shown whole.
 - The settings reference named keys `settings.json` does not have.
+- The documentation said several things that were no longer true. The
+  README (also the crates.io page), the user guide, the store and Flathub
+  descriptions ("three text sizes": there are four) and the RFC index are
+  corrected, and the defects the review found are recorded in `ROADMAP.md`.
 
 ### For maintainers
 
@@ -89,6 +90,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   published them; orbok was never published on the AUR. On Linux, install
   with `cargo install orbok`, or from the release's source archive; the
   install guide says how.
+
+### For maintainers
+
+- Dependency licences and sources are checked with `cargo-deny` on every
+  change (RFC-067): MPL-2.0 and permissive licences only, never GPL or
+  LGPL; crates.io only. (Shipped in 0.32.0; this line was added here on
+  2026-12-30, after the release notes were published without it.)
 
 ## [0.31.0] — 2026-11-18
 

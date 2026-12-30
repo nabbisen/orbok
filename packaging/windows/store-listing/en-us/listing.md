@@ -1,7 +1,8 @@
 # orbok — Microsoft Store listing (en-US)
 
 Approved by the owner, 2026-10-02. Described version: 0.27.0 — nothing
-here promises anything 0.27.0 does not do.
+here promises anything 0.27.0 does not do. Corrected 2026-12-30: "three text
+sizes" became "four", as 0.31.0 added the fourth (×2.0).
 
 ## Properties and fields
 
@@ -52,7 +53,7 @@ here promises anything 0.27.0 does not do.
 > - Watch preparation as it happens.
 > - Results show which file and section each match is in, and say plainly
 >   when a file has changed since orbok prepared it.
-> - Light, dark and two high-contrast themes, three text sizes, reduced
+> - Light, dark and two high-contrast themes, four text sizes, reduced
 >   motion, and keyboard shortcuts.
 >
 > **Storage you can see.** orbok shows what it stores and lets you clean up
@@ -71,7 +72,7 @@ here promises anything 0.27.0 does not do.
 4. Documents are processed on your computer only: no account, no cloud, no analytics.
 5. Searches only the folders you choose; your files are never changed or deleted.
 6. Asks before adding a folder that may contain private files.
-7. Light, dark and high-contrast themes, three text sizes, reduced motion and keyboard shortcuts.
+7. Light, dark and high-contrast themes, four text sizes, reduced motion and keyboard shortcuts.
 
 **Why "many languages", and why "your computer":**
 
@@ -94,6 +95,11 @@ here promises anything 0.27.0 does not do.
   computer".
 
 ## What's new in this version (0.28.0)
+
+Kept for the record. From 0.33.0, `release.yml` sets this field on each
+submission to "orbok X.Y.Z. Release notes: <the GitHub Release's URL>"
+(RFC-068 §3.5, `scripts/store-release-notes.sh`); nothing below is used.
+
 
 > - New app icon.
 > - Search results are cleaner: each heading appears once, and excerpts end at a whole word.

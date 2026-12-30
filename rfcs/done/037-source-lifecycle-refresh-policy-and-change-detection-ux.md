@@ -7,6 +7,7 @@
 **Status:** Implemented (0.25.0)
 **Target milestone:** Source management / refresh stability  
 **Date:** 2026-06-18  
+**Amended:** 2026-09-03 (Amendment 1, §19), 2026-12-30 (Amendment 2, §19a: a file that is gone — criterion 11 is open until HANDOFF-059 follow-up lands)  
 
 **Closed 2026-09-03.** Wired by dev-team Task 035, verified in Review 200; closure record at
 [`../closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md`](../closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md)
@@ -568,6 +569,60 @@ pub struct FileRecord {
 
 ---
 
+## 19a. Amendment 2 (2026-12-30) — a file that is gone
+
+> **Written by the architect, 2026-12-30**, from the documentation audit of
+> that date. RFC-059 Amendment 1 §2a.1 found the case and Amendment 2 §2b
+> routed it here "as a retention rule"; the rule was never written, so the
+> requirement existed only in RFC-059's closure record's follow-up list. It
+> is written now.
+
+**The case.** A folder is reachable, and a scan finds that one of its files
+is gone (the person deleted or moved it). Today the file becomes `missing`,
+its chunks become `stale` (`ChunkRepository::deactivate_for_missing_files`),
+and everything orbok prepared from it stays on disk: the chunks, both
+keyword indexes' rows, its vectors, and its extracted text in the cache.
+Search hides it, but nothing ever removes it except Reset or Remove folder.
+A person who deletes a sensitive file expects its text to be gone from orbok
+too.
+
+**The rule.**
+
+1. When a scan of a **reachable** folder confirms that a file is gone,
+   orbok erases what it prepared from that file in the same pass: the
+   chunks, the rows of both keyword indexes (`chunk_fts`,
+   `chunk_fts_trigram`), the vectors, and the file's extracted text in the
+   cache. The file's own catalog row may stay, as `missing`, so the
+   folder's counts stay honest; nothing derived from its content stays.
+2. A folder that **cannot be reached** (§12, §13: a disconnected drive, a
+   network folder that is down) marks no file missing and erases nothing.
+   §12's "do not immediately delete indexed data" stands for folders.
+3. A file that comes back is prepared again from scratch, like a new one.
+   This gives up the reactivation of an unchanged file's stale chunks
+   (`reactivate_last_stale_generation`). That saving is small (one file's
+   preparation) and it is the only reason to keep a deleted file's content.
+4. The erasure keeps RFC-059's invariants: no keyword-index row without a
+   live chunk, and no cache entry for a path the catalog no longer
+   prepares.
+
+**Why erase at once, not after a period.** A waiting period keeps a deleted
+file's text for that period and needs a timer, a setting and a test for
+each; erasing at once needs none of them. A wrong "missing" (Task 116's
+kind) costs one file's preparation again, never data the person cannot get
+back: everything erased here is derived from the person's own files.
+
+**Criterion 11 (added by this amendment).** With a reachable folder prepared
+and one file holding a distinctive term, deleting that file from disk and
+running the folder's scan leaves no chunk, no `chunk_fts` row, no
+`chunk_fts_trigram` row, no vector and no extracted-text cache entry for it;
+a search for the term returns nothing; and putting the file back and
+scanning again finds it. With the folder's drive unreachable instead,
+nothing is erased.
+
+Implementation: `rfcs/handoffs/HANDOFF-059-follow-up-what-orbok-keeps.md`.
+
+---
+
 ## 20. Testing
 
 ### 20.1. Unit Tests
@@ -613,6 +668,9 @@ This RFC is accepted when:
 8. Search can still use prepared data while refresh is pending.
 9. Live watcher is not required for initial stability.
 10. User-facing labels avoid technical terms.
+11. *(Added by Amendment 2, §19a.)* A file a scan of a reachable folder
+    confirms gone leaves nothing derived from its content behind. **Open**
+    until HANDOFF-059 follow-up lands.
 
 ---
 

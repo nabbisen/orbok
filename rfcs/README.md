@@ -1,18 +1,22 @@
 # orbok RFC Index
 
-Managed by RFC-000. Last updated: 2026-09-01 (main at `3e26f92`).
+Managed by RFC-000. Last updated: 2026-12-30 (documentation audit; `main` at `724625a` plus that audit's commit).
 
 The folder an RFC lives in is the source of truth for its state
 (`done/` = Implemented, `proposed/` = under review, `accepted/` = review
 complete and the implementer may start, `archive/` = Withdrawn/Superseded).
-Each RFC's `Status` field mirrors its folder.
+Each RFC's `Status` field mirrors its folder. Under RFC-063, an RFC enters
+`done/` with a closure record in [`closures/`](closures/) that names the
+evidence for each acceptance criterion.
 
 This project uses RFC-000's [5-folder variant](done/000-rfc-lifecycle-policy.md#folder-layout-5-folder-variant)
-(adopted 2026-08-04 — see that RFC's adoption note for why) because every RFC
-accepted for implementation here (049, 050, 051, 052, 053) shipped while
-still sitting in `proposed/`, with authorization coming from task directives
-instead of the folder. `accepted/` makes "the owner signed off, implementer
+(adopted 2026-08-04): `accepted/` makes "the owner signed off, the implementer
 may start" a checked state rather than an implicit convention.
+
+**A row marked "open" in `done/`** is an RFC whose design shipped and whose
+later amendment, or a defect found since, is not yet built. It names the
+handoff that builds it. An RFC returns to `accepted/` only when its central
+mechanism is missing (RFC-063 §7).
 
 ## Implemented
 
@@ -21,15 +25,15 @@ may start" a checked state rather than an implicit convention.
 | 000 | [RFC lifecycle policy](done/000-rfc-lifecycle-policy.md) | v0.6.0 |
 | 001 | [Local Data Classification and Lifecycle](done/001-local-data-classification-and-lifecycle.md) | v0.1.0 |
 | 002 | [SQLite Catalog Schema and Migration Policy](done/002-sqlite-catalog-schema-and-migration-policy.md) | v0.1.0 |
-| 003 | [Source Registration and File Access Boundary](done/003-source-registration-and-file-access-boundary.md) | Implemented (unreleased) — closed 2026-09-24 (Task 110): §10.2's question before saving is built (picker, typed path and search-in-folder); Amendment 1 (§10a, Task 109) dropped single-file sources and the §10.1 controls; Amendment 2 (§10b, Task 120, 2026-09-26) replaced §6.3's default excludes with a rule. Closure record: [closures/003](closures/003-source-registration-and-file-access-boundary.md) |
+| 003 | [Source Registration and File Access Boundary](done/003-source-registration-and-file-access-boundary.md) | 0.27.0 — closed 2026-09-24 (Task 110); Amendment 1 (§10a) dropped single-file sources, Amendment 2 (§10b) replaced the default excludes with a rule. [Closure record](closures/003-source-registration-and-file-access-boundary.md) |
 | 004 | [File Scanner and Change Detection](done/004-file-scanner-and-change-detection.md) | v0.1.0 |
 | 005 | [Document Extraction Pipeline](done/005-document-extraction-pipeline.md) | v0.1.0 |
 | 006 | [Adaptive Chunking and Location Metadata](done/006-adaptive-chunking-and-location-metadata.md) | v0.2.0 |
 | 007 | [Keyword Search Engine Selection](done/007-keyword-search-engine-selection.md) | v0.2.0 |
 | 008 | [Embedding Model and Vector Storage](done/008-embedding-model-and-vector-storage.md) | v0.3.0 |
 | 009 | [Hybrid Search and RRF Fusion](done/009-hybrid-search-and-rrf-fusion.md) | v0.3.0 |
-| 011 | [Storage Dashboard and Cleanup UX](done/011-storage-dashboard-and-cleanup-ux.md) | Implemented (unreleased) — closed 2026-09-24 (Task 099 follow-up): criteria 5 and 6 built by Task 099 (Advanced view Storage: "Prepare keyword search again", "Prepare search by meaning again"); criterion 7 met by §9a's Cancel/Confirm dialog (Task 086). Closure record: [closures/011](closures/011-storage-dashboard-and-cleanup-ux.md) |
-| 012 | [Model Registry and Installation Workflow](done/012-model-registry-and-installation-workflow.md) | v0.5.0 |
+| 011 | [Storage Dashboard and Cleanup UX](done/011-storage-dashboard-and-cleanup-ux.md) | 0.27.0 — closed 2026-09-24 (Task 099). [Closure record](closures/011-storage-dashboard-and-cleanup-ux.md). **Amendment 3 (2026-12-30) is open:** two Safe cleanup buttons clear tables nothing writes, and the default view names extracted text "Temporary previews" (HANDOFF-011 follow-up) |
+| 012 | [Model Registry and Installation Workflow](done/012-model-registry-and-installation-workflow.md) | v0.5.0 — **criterion 5 unmet** (found 2026-12-30): a model change does not mark or erase the old vectors, and every model is registered under one name (HANDOFF-012 follow-up) |
 | 013 | [Search View and Result Explanation UX](done/013-search-view-and-result-explanation-ux.md) | v0.4.0 |
 | 014 | [Japanese and Mixed-Language Search Strategy](done/014-japanese-and-mixed-language-search-strategy.md) | v0.4.0 |
 | 015 | [Security Hardening for Local Files and Local API](done/015-security-hardening-for-local-files-and-local-api.md) | v0.5.0 |
@@ -49,42 +53,42 @@ may start" a checked state rather than an implicit convention.
 | 034 | [Accessibility Conformance (WCAG 2.1 AA)](done/034-accessibility-conformance.md) | v0.13.0 |
 | 035 | [Inclusive Design](done/035-inclusive-design.md) | v0.14.0 |
 | 036 | [Resource-Aware Indexing Scheduler and Backpressure](done/036-resource-aware-indexing-scheduler-and-backpressure.md) | v0.17.0 |
-| 037 | [Source Lifecycle, Refresh Policy and Change Detection UX](done/037-source-lifecycle-refresh-policy-and-change-detection-ux.md) | 0.25.0 — **first RFC closed under RFC-063**, [closure record](closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md) |
-| 039 | [Privacy Modes and Local Data Visibility](done/039-privacy-modes-and-local-data-visibility.md) | v0.19.0 |
+| 037 | [Source Lifecycle, Refresh Policy and Change Detection UX](done/037-source-lifecycle-refresh-policy-and-change-detection-ux.md) | 0.25.0 — first RFC closed under RFC-063, [closure record](closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md). **Amendment 2 (2026-12-30) is open:** a file a scan confirms gone leaves nothing derived behind, criterion 11 (HANDOFF-059 follow-up) |
+| 038 | [Result Freshness, Trust Badges and Recovery Actions](done/038-result-freshness-trust-badges-and-recovery-actions.md) | 0.26.0 — criteria 1–10 evidenced, [closure record](closures/038-result-freshness-trust-badges-and-recovery-actions.md) |
+| 039 | [Privacy Modes and Local Data Visibility](done/039-privacy-modes-and-local-data-visibility.md) | v0.19.0 — Amendment 1 (§20a, 2026-09-25): fixed defaults and one switch. **Open defect (2026-12-30):** with the switch Off and the setting unsaved, a search is still recorded (HANDOFF-039 follow-up) |
+| 042 | [Search History and Reopen Recent Searches](done/042-search-history-and-reopen.md) | v0.21.0 |
 | 043 | [Model Download Readiness and Bounded Concurrency](done/043-model-download-readiness-and-concurrency.md) | v0.19.0 |
 | 044 | [orbok-extract Production Hardening](done/044-orbok-extract-production-hardening.md) | v0.16.0 |
 | 045 | [Search-in-Folder Flow and Friendly Folder Management](done/045-search-in-folder-flow-and-friendly-folder-management.md) | v0.20.0 |
-| 042 | [Search History and Reopen Recent Searches](done/042-search-history-and-reopen.md) | v0.21.0 |
 | 046 | [Declared Candle Embedding Backend — Status and Options](done/046-candle-embedding-backend-status.md) | v0.22.0 |
 | 049 | [Portable Runtime Data Isolation](done/049-portable-runtime-data-isolation.md) | 0.25.0 |
 | 050 | [Trusted Atomic Model Delivery](done/050-trusted-atomic-model-delivery.md) | 0.25.0 |
-| 053 | [rusqlite Line and Rust MSRV Policy](done/053-rusqlite-line-and-msrv-policy.md) | 0.25.0 |
 | 051 | [Reproducible Reviewed-Source Packaging](done/051-reproducible-reviewed-source-packaging.md) | 0.25.0 |
+| 052 | [UI Localization and Design-Gate Compliance](done/052-ui-localization-and-design-gate-compliance.md) | 0.25.0 |
+| 053 | [rusqlite Line and Rust MSRV Policy](done/053-rusqlite-line-and-msrv-policy.md) | 0.25.0 |
 | 054 | [Runtime Data Override Profile Scope](done/054-runtime-data-override-profile-scope.md) | 0.25.0 |
 | 055 | [Fail-Closed Settings Path Resolution](done/055-settings-path-fail-closed.md) | 0.25.0 |
-| 052 | [UI Localization and Design-Gate Compliance](done/052-ui-localization-and-design-gate-compliance.md) | 0.25.0 |
 | 056 | [Hosting the Indexing Scheduler in the Application](done/056-hosting-the-indexing-scheduler.md) | 0.25.0 |
 | 057 | [Live Resource Signals for the Indexing Scheduler](done/057-live-resource-signals.md) | 0.25.0 — §7 manual battery criterion deferred to Owner Task 003 Part C |
-| 059 | [Erasure Completeness and Cache Lifetime](done/059-erasure-completeness-and-cache-lifetime.md) | 0.25.0 — criteria 1–10 evidenced, [closure record](closures/059-erasure-completeness-and-cache-lifetime.md) |
-| 060 | [Search Result Integrity](done/060-search-result-integrity.md) | main; release pending — criteria 0a and 7 evidenced only where a real embedding model is available, [closure record](closures/060-search-result-integrity.md) |
+| 059 | [Erasure Completeness and Cache Lifetime](done/059-erasure-completeness-and-cache-lifetime.md) | 0.25.0 — criteria 1–10 evidenced, [closure record](closures/059-erasure-completeness-and-cache-lifetime.md). **Open defect (2026-12-30):** Remove folder leaves the folder's extracted text in the cache (HANDOFF-059 follow-up) |
+| 060 | [Search Result Integrity](done/060-search-result-integrity.md) | 0.26.0 — criteria 0a and 7 need a real model; they run in `release-checks.yml`, [closure record](closures/060-search-result-integrity.md) |
 | 062 | [Migration Integrity and Schema Guards](done/062-migration-integrity-and-schema-guards.md) | 0.25.0 — criteria 1–6 evidenced, [closure record](closures/062-migration-integrity-and-schema-guards.md) |
 | 063 | [Evidence for the Implemented Transition](done/063-evidence-for-the-implemented-transition.md) | 0.25.0 — criteria 1–6 evidenced, [closure record](closures/063-evidence-for-the-implemented-transition.md) |
-| 038 | [Result Freshness, Trust Badges and Recovery Actions](done/038-result-freshness-trust-badges-and-recovery-actions.md) | main; release pending — criteria 1–10 evidenced, [closure record](closures/038-result-freshness-trust-badges-and-recovery-actions.md) |
+| 064 | [What a Folder Covers](done/064-what-a-folder-covers.md) | 0.27.0 — closed 2026-09-25 (Tasks 113, 114): every file belongs to one folder; a folder covers "This folder and subfolders" or "This folder only". [Closure record](closures/064-what-a-folder-covers.md) |
+| 066 | [Easy to Read, Easy to Use](done/066-easy-to-read-easy-to-use.md) | 0.32.0 — closed 2026-12-15 (Tasks 140, 151, 158). [Closure record](closures/066-easy-to-read-easy-to-use.md). Follow-up (snora 0.74–0.77, arrow keys) in 0.33.0 |
+| 067 | [Dependency Licences and Sources](done/067-dependency-licences-and-sources.md) | 0.32.0 — closed 2026-12-30 (`4dd59d7`, HANDOFF-067). [Closure record](closures/067-dependency-licences-and-sources.md) |
 
 ## Accepted
 
 | ID | Title | Status |
 |---|---|---|
-| 040 | [Safe Diagnostics and Redacted Support Bundle](accepted/040-safe-diagnostics-and-redacted-support-bundle.md) | Returned from `done/` 2026-09-17 — open: no UI creates a support file and nothing writes one; `diagnostics.rs` is unwired under `#![allow(dead_code)]`. §22 criteria 1–7, 9, 10, 11 unmet or unobservable (Task 067) |
-| 041 | [Search, Narrow Results, and Browse Around](accepted/041-search-narrow-and-browse-around.md) | Returned from `done/` 2026-09-03 (Review 201 §2) — open: filters reach the query (RFC-060 Slice 4b) but no view emits `ApplySuggestedFilter`/`RemoveFilter`/`ClearFilters`/`OpenMoreWays`, the browse-around messages have no handler, and the search-mode control is ignored (`Auto` hardcoded). §25 criteria 2, 3, 5, 6, 7, 9 unmet (Task 052) |
-| 048 | [Real-Model Benchmark Performance Recovery](accepted/048-real-model-performance-recovery.md) | Accepted — open: timing breakdowns exist (`crates/bench/src/report.rs` `timing_ms`); the gate itself is unevidenced. Closing needs a guarded `--expect-mode hybrid-real-model` benchmark run (1,000 documents, `--features orbok-embed/tract`, `--model-dir` pointing at multilingual-e5-small) meeting RFC-047's p99 ≤ 200 ms and indexing ≥ 10 files/s, or a later RFC changing that policy — a machine with the model installed is required; CI cannot produce it |
-| 058 | [Verifying the Wired Application](accepted/058-verifying-the-wired-application.md) | Accepted 2026-09-02 — open: rows written and green; §10 criteria 1–2 can no longer be observed as worded (fixes landed before assertions; HANDOFF-058 substituted mutation — needs an amendment), criterion 4's ≥ 100-sample half is not reported, criterion 6 has no scratch-branch evidence or CI count check (Task 052) |
-| 061 | [Catalog Access and the Application Boundary](accepted/061-catalog-access-and-application-boundary.md) | Accepted 2026-09-02 — open: all slices landed; criteria 3, 7, 8, 9 evidenced. Criterion 4's user-visible notice does not exist for an unopenable catalog (fails before the event loop), criterion 6's benchmark still rebuilds the model per search, and 1, 2, 5 have no test (Task 052) |
-| 064 | [What a Folder Covers](done/064-what-a-folder-covers.md) | Implemented (unreleased) — closed 2026-09-25 (Tasks 113 and 114): every file belongs to one folder (nested adds refused, folders above added ones combine them, search in a subfolder registers nothing, overlaps combined at startup) and a folder covers "This folder and subfolders" or "This folder only", chosen on its card. Closure record: [closures/064](closures/064-what-a-folder-covers.md) |
-| 065 | [orbok on Flathub](accepted/065-flatpak-on-flathub.md) | Accepted 2026-10-21, amended 2026-10-27 and **2026-11-22: the AUR is dropped, Flathub is orbok's Linux channel** (Amendment 2; deferral lifted) — done: the shared app ID (Task 137 §1), the AppStream metadata, a never-submitted test build, picked document-portal paths resolved to real paths (Task 139). Next: the AUR's removal (Task 152), the sandbox measurements (Task 153), then the owner's submission |
-| 066 | [Easy to Read, Easy to Use](done/066-easy-to-read-easy-to-use.md) | Implemented (0.32.0) — closed 2026-12-15 (Tasks 140, 151, 158): named sidebar items, text up to ×2.0 offered on the first screen, 7:1 text in every preset, 44 px controls, underlined links, semibold headings, every control reachable by keyboard, a 550 px minimum window. Closure record: [closures/066](closures/066-easy-to-read-easy-to-use.md) |
-| 067 | [Dependency Licences and Sources](accepted/067-dependency-licences-and-sources.md) | Accepted 2026-12-02 — orbok stays Apache-2.0; dependencies: permissive licences and MPL-2.0, never GPL or LGPL; crates.io only; enforced by `cargo-deny` in CI (HANDOFF-067) — implemented on `main` (`4dd59d7`), accepted 2026-12-02; ships with the release after 0.32.0, then the closure record |
-| 068 | [One Tag Publishes Everywhere](accepted/068-one-tag-publishes-everywhere.md) | Accepted 2026-12-26 — a pushed `X.Y.Z` tag checks, then publishes the GitHub Release, the 11 crates by trusted publishing (configured by the owner), and the MSIX to the Microsoft Store; a manual run is a dry run (HANDOFF-068) |
+| 040 | [Safe Diagnostics and Redacted Support Bundle](accepted/040-safe-diagnostics-and-redacted-support-bundle.md) | Returned from `done/` 2026-09-17 — open: nothing creates a support file; `crates/app/src/diagnostics.rs` is unwired under `#![allow(dead_code)]`, and `DiagnosticsCreateBundle` has no handler. §22 criteria 1–7, 9, 10, 11 unmet (dev-team Task 067 — not RFC-067). RFC-065 §5 item 4 waits on it |
+| 041 | [Search, Narrow Results, and Browse Around](accepted/041-search-narrow-and-browse-around.md) | Returned from `done/` 2026-09-03 (Review 201 §2) — open: the search mode reaches the query (Task 053, 0.26.0) and the kind and folder filters reach it (RFC-060 Slice 4b), but **no view offers a filter**: `components::filter_chip` has never had a caller, no view emits `ApplySuggestedFilter`/`RemoveFilter`/`ClearFilters`/`OpenMoreWays`, `suggested_filters` is never filled, and the browse-around messages have no handler. §25 criteria 2, 3, 5, 6, 7 unmet. Also: `KindFilter` lists extensions orbok cannot read (xlsx, ods, odt, rtf) |
+| 048 | [Real-Model Benchmark Performance Recovery](accepted/048-real-model-performance-recovery.md) | Accepted — open: timing breakdowns exist (`crates/bench/src/report.rs`). **The bench does not follow Amendment 1** (it still builds the model per sample and times `search_profile`, not production's request path), and **the last real-model evidence (2026-08-11) fails the indexing gate: 4.8 files/s against ≥ 10** (p99 157.87 ms passed). See HANDOFF-048's update of 2026-12-30. A machine with the model installed is required; CI cannot produce the evidence |
+| 058 | [Verifying the Wired Application](accepted/058-verifying-the-wired-application.md) | Accepted 2026-09-02, Amendment 1 (§4a, 2026-09-16) re-worded criteria 1–2 and withdrew 6 — open: the §6 rows are written and green; criterion 4's sample count is not reported (`LatencyMetrics` has no count field; HANDOFF-048's update) |
+| 061 | [Catalog Access and the Application Boundary](accepted/061-catalog-access-and-application-boundary.md) | Accepted 2026-09-02 — open: all slices landed (0.25.0); criteria 3, 4 (startup half: `an_unreadable_existing_data_folder_fails_startup_as_a_data_folder_failure`), 7, 8, 9 evidenced. Criteria 1, 2, 5 have no test; criterion 6 is the bench's per-sample model construction (RFC-048) |
+| 065 | [orbok on Flathub](accepted/065-flatpak-on-flathub.md) | Accepted 2026-10-21; Amendment 2 (2026-11-22): the AUR is dropped, Flathub is orbok's Linux channel; Amendment 3 (2026-12-26): the Flatpak is built and linted on CI — done: the shared app ID, AppStream metadata, document-portal paths (Task 139), the AUR recipes removed (Task 152, 0.32.0), the sandbox measured (HANDOFF-065, Review 334), the CI build on x86_64 and aarch64 (HANDOFF-065-flatpak-built-on-ci, 0.33.0). Open: §5 item 4 (waits on RFC-040), item 5 (Japanese fonts, not yet measured), item 7 (partial); then the owner's submission |
+| 068 | [One Tag Publishes Everywhere](accepted/068-one-tag-publishes-everywhere.md) | Accepted 2026-12-26 — implemented (HANDOFF-068): a pushed `X.Y.Z` tag checks, then publishes the GitHub Release, the 11 crates by trusted publishing, and the MSIX to the Microsoft Store; a manual run is a dry run (green: `52560241102` on the 0.33.0 release commit). Criteria 4–5 wait for the first tag |
 
 ## Proposed
 
@@ -98,57 +102,43 @@ may start" a checked state rather than an implicit convention.
 | 047 | [v1.0.0 RC Evidence Collection and Review](proposed/047-v1-rc-evidence-collection.md) | Proposed |
 
 
-**2026-09-01 — external audit; dispositions applied 2026-09-02.** An independent
-architecture audit (76 findings: 6 Critical, 23 High) was reviewed and its
-load-bearing claims verified by execution. RFC-058 through RFC-063 are its design
-output and **all six were accepted on 2026-09-02**.
+## History
+
+**2026-09-01 — external architecture audit; dispositions applied 2026-09-02.**
+An independent audit (76 findings: 6 Critical, 23 High) was reviewed and its
+load-bearing claims verified by execution. RFC-058 through RFC-063 are its
+design output; all six were accepted on 2026-09-02, and 059, 060, 062 and 063
+are now implemented.
 
 RFC-063 found that **nine RFCs in `done/` carried `Status: Implemented` while
 making a false claim about the product**, because RFC-000's `Implemented`
-transition requires no evidence and names no verifier. Of the 55 RFCs then in
-`done/`, the 11 that had a review of their own all held; all 9 false ones were
-among the 44 that did not. Its dispositions are now applied:
+transition then required no evidence. Its dispositions:
 
-- **023, 024, 025, 028 → `proposed/`**, each carrying a parked note and the
-  condition that would reopen it. Nothing shipped for any of them.
-- **037, 038 → `accepted/`** — the design shipped, the wiring did not.
-- **041, 045 stay in `done/`** with an explicit deferred note naming the unmet
-  criterion, per RFC-000's granularity clause.
-- **010 was deliberately left in `done/` pending RFC-060 §8's decision — now
-  made.** RFC-060 §8 decided against building a real cross-encoder for now
-  (a second model before the first is fast is the wrong order) and against
-  leaving the false claim in place. **010 → `proposed/` 2026-09-04 (Task
-  040)**, with the dead reranker wiring deleted and the trait kept as a
-  seam. See its own parked note for the reopen condition.
+- 023, 024, 025, 028 → `proposed/`, each with a parked note and the condition
+  that would reopen it. Nothing shipped for any of them.
+- 037 and 038 → `accepted/` (the design shipped, the wiring did not). Both
+  were wired and returned to `done/`: 037 in 0.25.0, 038 in 0.26.0.
+- 041 and 045 first stayed in `done/` with a deferred note. 041 was returned
+  to `accepted/` on 2026-09-03 (Review 201); 045's gap was closed.
+- 010 → `proposed/` 2026-09-04 (RFC-060 §8, Task 040), with the dead reranker
+  wiring deleted and the trait kept as a seam.
 
-**No new folder or lifecycle state was added.** RFC-000 stands as written and the
-5-folder variant is sufficient (RFC-063 §8).
+Since then an RFC enters `done/` only with a closure record. No new folder or
+lifecycle state was added (RFC-063 §8).
 
-Developer handoffs live in [`handoffs/`](handoffs/). The v0.23.0 resolved
-finding note for the separate `--features tract` recovery is in
-[`appendices/FINDING-tract-feature-build.md`](appendices/FINDING-tract-feature-build.md).
-The v0.24.0 readiness trail is represented by RFC-047 and RFC-048. The
-architecture preparation review opened RFC-049 through RFC-052 for the
-portable-data, model-delivery, release-provenance, and UI-compliance blockers
-that must be resolved before release-candidate promotion. RFC-049, RFC-050,
-and RFC-051 are now implemented on `main`; RFC-050's normative model trust
-data and provenance evidence are recorded in
-[`APPENDIX-B-default-model-trust-root.md`](appendices/APPENDIX-B-default-model-trust-root.md).
-RFC-052 is implemented: the dev-team work landed and CI-green, and the project
-owner completed §9's manual Japanese QA on 2026-08-08, accepting all 21 Phase 2
-strings without amendment. RFC-053 (rusqlite line and Rust MSRV policy) is a separate
-dependency-maintenance track, not part of the architecture-review blocker
-set; it is also now implemented on `main`. RFC-048's real-model measurement
-work is accepted and in progress (Owner Task 003); RFC-047 remains paused
-behind the other blockers and has not been accepted. RFC-054 is implemented on `main`; it narrowed a cross-platform gap found in RFC-049 after
-it shipped: `ORBOK_DATA_DIR` relocates a profile's data but not its settings,
-and the workaround for that exists only on Linux. RFC-056 is accepted and awaiting implementation; it hosts
-RFC-036's scheduler in the application: the policy engine and the background
-execution pattern both already exist, and indexing has never been connected to
-either — see RFC-008 §27 and RFC-009 §24 for how that went unnoticed. RFC-055 is implemented on `main`; it is the
-`app-json-settings` dependency track — it makes settings-path resolution
-fail-closed and decides what portable mode does where no platform configuration
-directory exists.
+**2026-12-30 — documentation audit.** The audit re-checked every RFC's row
+against the code, corrected the release of each "unreleased" or "release
+pending" row, moved 064, 066 and 067 to the Implemented table, closed RFC-067,
+and recorded the defects it found against the RFC each one breaks (rows 011,
+012, 037, 039, 059; handoffs indexed in [`handoffs/`](handoffs/)).
+
+## Related records
+
+- Developer handoffs: [`handoffs/`](handoffs/) (indexed with each one's state).
+- Closure records: [`closures/`](closures/).
+- Appendices: [`appendices/`](appendices/). APPENDIX-B is RFC-050's normative
+  model trust data; the resolved `--features tract` finding of v0.23.0 is
+  [`appendices/FINDING-tract-feature-build.md`](appendices/FINDING-tract-feature-build.md).
 
 ## Archive
 

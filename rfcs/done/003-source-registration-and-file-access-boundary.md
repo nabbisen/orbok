@@ -3,7 +3,7 @@
 **Project:** orbok  
 **RFC:** 003  
 **Title:** Source Registration and File Access Boundary  
-**Status:** Implemented (unreleased)
+**Status:** Implemented (0.27.0)
 **Target Milestone:** M2  
 **Date:** 2026-06-06  
 

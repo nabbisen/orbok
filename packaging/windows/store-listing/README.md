@@ -1,9 +1,12 @@
 # Store listing content
 
-Tracked, reviewable source for the Microsoft Store listing. **Publishing
-this to Partner Center stays a manual step** — the "Publish to the
-Microsoft Store" guide in `docs/src/maintainers/release_readiness.md`
-covers it; nothing here is read automatically. This exists so that manual
+Tracked, reviewable source for the Microsoft Store listing. **Entering
+these fields in Partner Center stays a manual step**, and nothing here is
+read automatically. Since 0.33.0, `release.yml` submits each release's
+package and sets only "What's new in this version", to a line naming the
+GitHub Release (RFC-068 §3.5, `scripts/store-release-notes.sh`); the
+"Publish everything from one tag" section of
+`docs/src/maintainers/release_readiness.md` covers it. This exists so that manual
 step has something version-controlled to copy from, instead of text that
 only ever existed inside Partner Center.
 

@@ -118,3 +118,57 @@ RFC-048 is done when:
   bottleneck, or a later RFC supersedes the performance policy;
 - RFC-047 real-model benchmark evidence passes or is formally superseded by a
   later accepted decision.
+
+---
+
+## Update 2026-12-30 (architect, documentation audit): the bench does not follow Amendment 1
+
+Found by the audit of 2026-12-30
+(`.git-exclude/reviewed/347-documentation-audit-2026-12-30.md`) and confirmed
+by the architect at `724625a`. RFC-048 stays open.
+
+**What is wrong.** RFC-048 Amendment 1 (§4a, owner decision 2026-09-16) says
+the p99 gate is measured with the model **constructed once, before any
+sample**, each sample through **production's search request path**, and
+construction reported separately. `crates/bench/src/metrics.rs` still does
+the opposite:
+
+- `measure_search_timing` calls `construct_model` inside the measured loop
+  (lines ~168-178) and in the warm-up, once per sample;
+- it times `HybridSearchService::search_profile`, while production goes
+  through `bootstrap::run_search` (`crates/app/src/bootstrap/search.rs:74`)
+  → `HybridSearchService::search_request` (`crates/search/engine/src/hybrid.rs:207`);
+- its doc comment still describes `bootstrap::run_search_with`, which no
+  longer exists, and the per-search construction RFC-061 Slice 4 removed.
+
+RFC-058 §4a.2 also asks for the sample count in the report; `LatencyMetrics`
+(`metrics.rs:13-19`) has no count field (RFC-058 criterion 4).
+
+**The last real-model evidence is a fail.** `orbok-bench-report.md` of
+2026-08-11 (kept outside the tree, `.git-exclude/evidence/rfc048-instrumented/`):
+p99 157.87 ms (pass) and **indexing 4.8 files/s (fail; gate ≥ 10)**. That run
+predates Amendment 1, the e5 prefix fix
+(`HANDOFF-012-follow-up-embeddings-know-their-model.md`) and Task 145's
+keyword query, so none of its numbers describe the current product.
+
+**Work.**
+
+1. Construct the model once, before the warm-up; record its time in
+   `model_construction_ms`, outside the p99.
+2. Time each sample through the request path production uses. If the
+   per-stage breakdown needs `search_profile`, make production's path and the
+   profile one function with an optional timing sink, so the two cannot drift
+   again.
+3. Add the sample count to `LatencyMetrics` and to both report formats
+   (RFC-058 criterion 4).
+4. Fix the doc comments to describe what the code does.
+5. After HANDOFF-012's follow-up lands (it changes what is embedded), the
+   owner or a machine with the model runs the guarded command in
+   `docs/src/maintainers/v1_0_readiness.md` and brings back the evidence the
+   checklist there names. If indexing is still under 10 files/s, RFC-048 §6
+   applies: a follow-up decision, not a relaxed gate.
+
+Tests: a unit test that the measured loop constructs the model once (count
+constructions through the existing `construct_model` seam), and that the
+report carries the sample count. Mutation: move construction back into the
+loop, and the test fails.

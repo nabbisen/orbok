@@ -1,15 +1,22 @@
-# orbok Implementation Roadmap
+# orbok Roadmap
 
-## Current Status (2026-12-15)
+## Current Status (2026-12-30)
 
-Shipped: **0.32.0**. Latest tagged release: **0.32.0**, also the newest on crates.io. Linux distribution: Flathub (RFC-065 Amendment 2, 2026-11-22; the AUR was dropped). Each RFC's state is
-indexed in [`rfcs/README.md`](rfcs/README.md). The nine entries that made a
-false claim about the product were dispositioned under RFC-063 on
-2026-09-02 — moved back to `accepted/` or `proposed/`, or annotated with the
-unmet criterion. The design-system program (RFC-032–035: design tokens, component primitives,
-WCAG 2.1 AA accessibility, inclusive design) completed across
-v0.12.0–v0.14.0; the stabilization and search-foundation programs landed
-across v0.16.0–v0.24.0:
+Releases are listed below; each release's details are in
+[`CHANGELOG.md`](CHANGELOG.md), and each RFC's state in
+[`rfcs/README.md`](rfcs/README.md). Distribution: crates.io, a reviewed source
+archive on each GitHub release, an MSIX for the Microsoft Store, and Flathub
+for Linux (RFC-065; the owner's submission is open, the AUR was dropped). From
+0.33.0, one pushed tag publishes the GitHub Release and the crates, and
+submits the MSIX to the Store when the owner has enabled it (RFC-068).
+Flathub stays the owner's, by hand.
+
+Stack: snora 0.77 / iced 0.14; localcache 0.26 and rusqlite 0.41 sharing one
+`libsqlite3-sys` (0.39); `tract` for the embedding model; MSRV 1.91.
+
+The design-system program (RFC-032–035) completed across v0.12.0–v0.14.0;
+the stabilization and search-foundation programs landed across
+v0.16.0–v0.24.0:
 
 - v0.16.0 — RFC-044 (orbok-extract production hardening).
 - v0.17.0 — RFC-036 (resource-aware scheduler and backpressure).
@@ -71,255 +78,171 @@ across v0.16.0–v0.24.0:
   always answers (Task 147); UI checks run headless across every
   combination (Task 148). The cache format moves forward, one way
   (localcache 0.26). No catalog migration.
-
 - 0.32.0 — every control reachable and usable by keyboard alone, the page
   scrolling to what is focused (RFC-066, Tasks 151 and 158); toasts and
   notices marked by kind; every label at 7:1 (snora 0.69); the minimum
   window widened to 550 px so no tab name is squeezed at ×2.0; the AUR
-  recipes removed (RFC-065 Amendment 2). No migration.
-Stack: snora 0.69 / iced 0.14, localcache 0.26 + rusqlite 0.41.
+  recipes removed (RFC-065 Amendment 2). Dependency licences and sources
+  checked by `cargo-deny` (RFC-067). No migration.
+- 0.33.0 — choices answer the arrow keys again; disabled controls drawn
+  legibly; "Follow system" follows a system's high-contrast setting; dialogs
+  and side bars scroll instead of hiding controls that do not fit (snora
+  0.69 → 0.77, HANDOFF-066 follow-up); `zbus` 5.19.1 (RUSTSEC-2026-0724); the
+  Flatpak built and linted on CI (RFC-065 Amendment 3); the first release
+  published by one tag (RFC-068). No migration.
 
-## Forward Plan — revised 2026-09-01 after an external architecture audit
+## Open Work (verified against the code, 2026-12-30)
 
-An independent architecture audit at `3e26f92` returned 76 findings (6 Critical,
-23 High). Its load-bearing claims were verified by execution, not accepted as
-written. **Its substantive conclusion is that the blockers this roadmap tracked
-were not the ones that mattered most**, and this section is rewritten
-accordingly. The full assessment — including where the audit is wrong, imprecise,
-or colliding with a project rule — is recorded outside the tree with the rest of
-the review record.
+Each item names the code that shows it and the instrument that fixes it.
+Found by the documentation audit of 2026-12-30 unless noted.
 
-### Why the tracked schedule was wrong
+### Defects
 
-Not carelessness, and worth stating precisely because the mechanism is still
-live:
-
-**Nine RFCs in `rfcs/done/` carry `Status: Implemented` while making a false
-claim about the product.** Four decided to defer and shipped nothing
-(RFC-023 ANN, RFC-024 quantization, RFC-025 OCR, RFC-028 plugin extractors).
-Three shipped a design whose central mechanism the application never calls
-(RFC-010 reranking, RFC-037 source refresh, RFC-038 result trust). Two shipped
-with a named gap (RFC-041 filtering, RFC-045 folder scoping).
-
-Because the RFC index is where this roadmap reads what exists, re-scanning,
-erasure, snippets and CJK ranking were all invisible from here.
-
-**The cause is in the rules, not in the code.** RFC-000 specifies the
-`Implemented` transition in full as *"the implementer or maintainer moves the
-file from `proposed/` to `done/` and updates the Status field"*. No evidence is
-required and no verifier is named — and it is the only consequential claim in
-this project that works that way. Code has six CI jobs and an adversarial review;
-a design token has a self-tested gate; a missing translation fails the build; an
-RFC becoming Implemented has a file move. `check-rfc-lifecycle.sh` appears to
-cover this and does not: it verifies that the Status field matches the folder,
-which is internal consistency, not correspondence to the product.
-
-Two things follow. The acceptance criteria decayed into capability phrasing —
-*"X exists"*, *"X is exposed to UI"* — because nothing was ever going to run
-them; RFC-058 §5 fixes the phrasing and RFC-063 supplies the missing evidence
-step that gives it force. And the evidence that *does* exist for recently-closed
-RFCs lives outside the tree, so the claim ships in the release archive and its
-proof does not.
-
-### Blocking issues for v1.0.0, in order
-
-Replaces the previous list. Each names its instrument.
-
-| # | Blocker | Instrument |
+| # | Defect | Instrument |
 |---|---|---|
-| 1 | **Registered folders are never re-scanned.** After the first scan, edited files stay stale, new files are never found, deleted files are never marked missing. A search index that never updates is not a shippable search product. | **Task 035** — the design already exists in full in RFC-037 §10–§20; it needs wiring, not a new RFC |
-| 2 | **"Reset catalog" does not erase what was indexed.** The trigram index is never cleared (`DELETE FROM chunk_fts_trigram` occurs zero times in the workspace) and the extraction cache — full document text, no TTL, no LRU — survives every cleanup. | **RFC-059** |
-| 3 | ~~**Japanese results are ranked worst-first**~~ — closed by Task 034. **PDF/DOCX/HTML snippets read the wrong bytes**, and for PDF that was the smaller half: see row 3a. | Task 034 (ranking, done), **RFC-060** (snippets) |
-| **3a** | **PDF text extraction returns nothing at all.** Found 2026-09-08 by RFC-058's end-to-end test on its first run; **not in the 2026-09-01 audit**. `pdf.rs:116` passes each page's *object* ID to `lopdf::extract_text`, which takes 1-based *page numbers* — so every page comes back empty and the file is reported `PossiblyScannedPdf`. Object ID equals page number only when nothing else was allocated first, which is true of hand-built fixtures and almost no real document. **One of seven advertised formats, non-functional on real files.** One-line fix; `page_num` is computed on the line above and unused. | **RFC-060 Amendment 1 §4a.1**, and it goes first — §6 renders snippets from cached extraction segments, which are empty until this lands |
-| 4 | **The benchmark cannot see the largest cost in the product.** The harness builds the search service outside its timing loop with a pre-loaded model; the application loads and graph-optimizes the ONNX model on *every search*, on the GUI thread. This fully explains green keyword-only p99 against failing real-model p99. | **RFC-058 §7**, then **RFC-061 §6** |
-| 5 | **The DOCX decompression-bomb limit is enforced against an attacker-declared header field.** Measured 880× amplification on untrusted input processed automatically in the background. | Task 034 |
-| 6 | **Result trust, filters, folder scope and source status are inert.** A filter UI that does not filter and badges that always read "Ready" are worse than shipping neither. | **RFC-060** |
-| 7 | **The README asserts capabilities that do not exist**, two of them privacy claims and one the security-boundary claim. | Task 034 (text), RFC-059/RFC-060 (restore the claims) |
+| 1 | **Remove folder leaves the folder's extracted text** in `orbok-cache.sqlite3` (`bootstrap::remove_source` touches only the catalog), while its confirmation says orbok removes what it prepared. | HANDOFF-059 follow-up §1 |
+| 2 | **A deleted file's prepared data is kept forever** (chunks, both keyword indexes, vectors, extracted text) until Reset. The retention rule RFC-059 routed to RFC-037 was never written; it is now RFC-037 Amendment 2. | HANDOFF-059 follow-up §2 |
+| 3 | **"Remember recent searches" Off can still record a search** when the setting could not be saved: each search re-reads the file instead of following the switch. | HANDOFF-039 follow-up |
+| 4 | **e5 is used without its `query: ` / `passage: ` prefixes** on both the search and the indexing path. Found by the 2026-09-01 audit and recorded only here until now. | HANDOFF-012 follow-up |
+| 5 | **Every model is registered as `multilingual-e5-small`/`v1`**, so a different model chosen from the person's own files shares the old vectors' identity; RFC-012 criterion 5 (stale on model change) has no production caller. | HANDOFF-012 follow-up |
+| 6 | **Two Safe cleanup buttons clear tables nothing writes**, and the default Storage view calls the documents' extracted text "Temporary previews". | HANDOFF-011 follow-up (RFC-011 Amendment 3) |
+| 7 | Checks that claim more than they do: an empty "security" test in CI, an untested consent branch, self-referential download-policy tests, a sensitive path in a warning, a dead delete path. | Task 163 |
 
-Structurally important and not in the list only because it is not user-visible:
-**a released migration was edited in place** (`0001_baseline.sql`, commit
-`c54e89d`), so catalogs created by orbok ≤ 0.16.0 reject `status='paused'` and
-turning off background indexing silently pauses nothing. **RFC-062.**
+### Open RFC work
 
-### RFC review order
+| RFC | What is missing |
+|---|---|
+| 041 | No view offers a filter (`components::filter_chip` has never had a caller) and browse-around has no handler. The filters themselves reach the query. Dev-team Task 052. |
+| 040 | Nothing creates a support file; `diagnostics.rs` is unwired. Dev-team Task 067. RFC-065 §5 item 4 waits on it. |
+| 048 | The bench still builds the model per sample (contrary to Amendment 1), and the last real-model evidence (2026-08-11) fails the indexing gate: 4.8 files/s against ≥ 10. HANDOFF-048's update of 2026-12-30. |
+| 058, 061 | RFC-058 criterion 4's sample count; RFC-061 criteria 1, 2 and 5 have no test, and 6 is the bench (RFC-048). |
+| 065 | §5 item 5 (Japanese fonts in the sandbox) not measured, item 7 partial; then the owner's Flathub submission. |
+| 068 | Criteria 4–5 are observed at the first tag. |
 
-Six RFCs are open for owner review. The order is not arbitrary.
+## v1.0.0 Gate
 
-1. **RFC-058 — Verifying the Wired Application.** First, and its end-to-end test
-   before any wiring work. It is the control. Wiring six features without it
-   fixes six symptoms and leaves the cause.
-2. **RFC-063 — Evidence for the Implemented Transition.** Owner decision.
-   Everything this roadmap says about "what exists" depends on it, and it is the
-   cause the other five are consequences of.
-3. **RFC-061 — Catalog Access and the Application Boundary.** Before RFC-060 and
-   before any parallelism work: the FTS row leak is driven in a tight loop by a
-   dropped `SQLITE_BUSY`, and parallel indexing would make the connection defect
-   load-bearing rather than intermittent.
-4. **RFC-059 — Erasure Completeness and Cache Lifetime.**
-5. **RFC-060 — Search Result Integrity.**
-6. **RFC-062 — Migration Integrity and Schema Guards.**
+1. **recall@5 ≥ 0.75** with the real embedding model on a user corpus. The
+   last figure was measured without the e5 prefixes (Open Work #4); re-measure
+   after HANDOFF-012's follow-up.
+2. **p99 ≤ 200 ms and indexing ≥ 10 files/s** in release mode on a
+   1,000-document corpus, with the model built once (RFC-048 Amendment 1).
+   Last real-model evidence (2026-08-11, before Amendment 1 was implemented in
+   the bench): p99 157.87 ms, **indexing 4.8 files/s — failing**. If it still
+   fails after the bench is corrected, RFC-048 §6 applies: a follow-up
+   decision, not a relaxed gate.
+3. **Manual QA** signed off on Linux and Windows. macOS is covered by CI's
+   `cross` job without a human pass (owner decision, 2026-08-15; see
+   [`release_readiness.md`](docs/src/maintainers/release_readiness.md)).
 
-### Sequencing
-
-1. **Task 034 — the no-design batch.** One week, no owner decisions. Closes two
-   Criticals, three Highs, and the entire "documentation asserts something
-   false" class.
-2. **RFC-058's end-to-end test**, with each assertion observed *failing* before
-   its fix lands. Not after.
-3. **Task 035 — wire RFC-037** (blocker 1), once that test exists to assert it.
-4. **RFC-061 §5–§6**, then re-measure with the corrected harness.
-5. **RFC-059, RFC-060, RFC-062** as accepted.
-6. **RFC-048 measurement resumes only after step 4.** Commissioning more
-   measurement from the current harness would produce numbers that exclude the
-   dominant cost, as every number this project holds today does.
-7. **RFC-047 evidence collection last**, unchanged in position but now behind a
-   different and larger set of blockers.
-
-### Where RFC-047, RFC-048 and RFC-052 now stand
-
-RFC-052 is implemented. RFC-049, RFC-050, RFC-051 and RFC-053 shipped on `main`
-(release pending). RFC-048 remains accepted and in progress, but **its
-measurement instrument is now known to be measuring the wrong region** — see
-blocker 4. RFC-047 remains proposed and paused. None marks v1.0.0 ready.
-
-### v1.0.0 gate (unchanged in substance; one criterion re-qualified)
-
-1. recall@5 ≥ 0.75 with a real embedding model on a user corpus. *Last measured
-   at 100%, comfortably passing — but measured before the audit found that the
-   e5 `query:`/`passage:` prefixes the model card requires are absent from both
-   the indexing and the query path, and before the CJK ranking inversion was
-   known. Re-measure after both are fixed.*
-2. p99 ≤ 200 ms and indexing throughput ≥ 10 files/s in release mode on a
-   1,000-document corpus. **Re-qualified:** the existing evidence was produced by
-   a harness that excludes per-search model construction. The measurement is not
-   invalid, but it attributes the cost to the wrong stage and cannot be used to
-   direct optimization. RFC-058 §7 fixes the harness; the gate itself is
-   unchanged.
-3. Manual QA checklist signed off on Linux, Windows, and macOS. *Linux and
-   Windows passes remain outstanding; macOS is automated-coverage-only by an
-   owner decision recorded in
-   [`docs/src/maintainers/release_readiness.md`](docs/src/maintainers/release_readiness.md).*
-
+The commands and evidence templates are in
+[`docs/src/maintainers/v1_0_readiness.md`](docs/src/maintainers/v1_0_readiness.md).
 v1.0.0 is not released without explicit project-owner confirmation.
 
-### Tracked technical debt — named, not scheduled
+## Tracked Technical Debt — named, not scheduled
 
-Neither of the original two items is a release blocker; both are named so they
-are not rediscovered a third time. The 2026-09-01 audit added four more that are
-recorded here rather than given an RFC, because their design is not in question.
-
-- **RFC-050 durability guarantees are not continuously verified.** Three
+- **Two RFC-050 Windows volume tests never run.**
+  `real_distinct_supported_volumes_are_rejected` and
+  `junction_into_real_unsupported_storage_is_rejected_before_following`
+  (`model_durability/tests.rs`) need fixtures CI does not provide. The three
   separate-process helpers (`crash_injection_child`, `proxy_client_child`,
-  `lifecycle_interleaving_child`) are `#[ignore]`d, and two Windows volume tests
-  require environment fixtures, so none run in CI. RFC-050 is Implemented, so a
-  regression in those paths would turn no gate red. Documented in
-  [`docs/src/maintainers/release_readiness.md`](docs/src/maintainers/release_readiness.md)
-  under "Known Gate Coverage Limitation". Closing it means running the helpers
-  in CI and provisioning the two Windows volume fixtures. **The audit sharpened
-  this:** these paths contain the workspace's *only* `unsafe` — seven Win32 FFI
-  blocks, all individually sound — so the code carrying the memory-safety burden
-  is the code with the weakest continuous verification.
+  `lifecycle_interleaving_child`) do run: non-ignored parent tests launch them
+  in CI. These paths hold the workspace's only `unsafe` (Win32 FFI).
+- **File-size rule (DEC-004) is broadly unmet**: 40 tracked `.rs` files under
+  `crates/` exceed 500 lines at `724625a` (22 production, 18 test; largest
+  `model_delivery.rs` 2,295 and `scheduler_host/tests.rs` 3,946). Split by
+  stable responsibility as each subsystem stabilizes.
+- **The catalog's WAL is not counted** in the Storage view
+  (`runtime_storage.rs` measures `catalog_file()` only).
+- **No integrity or repair path over the catalog.** `PRAGMA integrity_check`
+  runs on the cache only; `check_catalog_integrity` (`recovery.rs`) has no
+  production caller; `JobType::Rebuild` is never enqueued; a corrupt
+  embedding is silently read as empty (`repo/embeddings.rs`,
+  `blob_to_vec(...).unwrap_or_default()`), removing a document from search by
+  meaning with no error. The Storage view's two "Prepare … again" actions
+  (Task 099) are the only rebuild path.
 
-- **File-size rule (DEC-004) is broadly unmet.** Now **20** files exceed the
-  500-line hard limit (11 production, 9 test), up from the 11 recorded on
-  2026-07-18. `model_delivery.rs` (2,176) and `model_lifecycle.rs` (1,724) have
-  both grown further; `scheduler_host/tests.rs` (1,651) is new. Split by stable
-  responsibility as each subsystem stabilizes rather than as a dedicated
-  campaign.
+Closed since the 2026-09-01 list: the FTS index's unbounded growth (RFC-059,
+0.25.0); storage double counting and the ×256 estimate (Task 081, 0.26.0);
+MSRV and toolchain pins (Tasks 036 and 039: `msrv` on 1.91; `fast`,
+`security` and `cross` on 1.98.1; `release` on `@stable` on purpose, so a new
+lint surfaces early).
 
-- **The FTS index grows without bound and cannot be reclaimed.** Re-indexing a
-  file permanently doubles its FTS footprint, and the Storage view's
-  "free space" action reports rows deleted while reclaiming nothing and
-  orphaning the rows permanently. Root cause is that `insert_bundle` mints a
-  fresh UUID `chunk_id` on every call, so the replace-on-reindex delete keyed on
-  `chunk_id` has never matched anything. Fix lands with RFC-059 §6, which shares
-  the prerequisite.
+## Considered and Declined
 
-- **Storage accounting double-counts and mis-attributes.** The catalog file's
-  whole size is reported as `PersistentCatalog` and the keyword and vector
-  indexes inside it are then counted again; the keyword estimate is a flat
-  `records × 256` that understates real Japanese-corpus usage by ~1.8×; the WAL
-  is not counted. `dbstat` gives the real per-table page usage.
+- **`#[non_exhaustive]` on public types before 1.0** (external audit E-01,
+  declined 2026-09-01). The eleven library crates are published with every
+  release, and every reverse dependency of each on crates.io is another orbok
+  crate, so there is no outside consumer to protect. Revisit only if a
+  library crate is promoted as independently reusable.
+- **A gate that every i18n key is shown** — superseded rather than declined.
+  Task 109 (0.27.0) added `crates/ui/src/tests/task109_every_key_is_shown.rs`:
+  every `MessageKey` is used outside the catalog, or is on a shrink-only list
+  with its reason. The list holds 34 keys at `724625a`, all RFC-041's narrowing
+  and browse-around copy and RFC-040's support-file copy, written in both
+  languages for features not yet shown.
 
-- **No integrity or repair path over orbok's own state.** No
-  `PRAGMA integrity_check`, no FTS↔catalog consistency check, no rebuild action;
-  `JobType::Rebuild` is defined and never enqueued; and a corrupt embedding is
-  silently converted to an empty vector and filtered out, removing a document
-  from semantic search with no error, no log and no counter. RFC-018 is titled
-  *"Crash Recovery, Diagnostics, and Repair Tools"*.
+## Future Process Hardening Candidates
 
-- ~~**MSRV is declared and never measured.**~~ **Closed 2026-09-02 (Task 036).**
-  The `msrv` CI job builds the workspace on a pinned `dtolnay/rust-toolchain@1.91`
-  on every push, and `cargo-audit` is pinned to `0.22.2 --locked` with the
-  failure-masking `|| true` removed. The declared 1.91 floor turned out to be
-  correct rather than rotten — RFC-053's `rusqlite 0.39` pin is what kept it
-  true, verified by `cargo tree -i libsqlite3-sys` → `0.37.0`, not the `0.38.x`
-  line that carries an unmeasured 1.95 floor. **The remaining half — the
-  `@stable` gate jobs, whose resolution at run time could turn an unchanged
-  commit red — closed 2026-09-04 (Task 039).** `fast`, `security`, and
-  `cross` now pin `dtolnay/rust-toolchain@1.98.1`; `release` stays
-  `@stable` deliberately, since its "strict clippy" step is the one gate
-  that lints the whole workspace and surfacing a new lint early is the
-  point of keeping one job unpinned. The pin's bump obligation is written
-  down in `release_readiness.md`'s packaging checklist, not left implicit.
+- A reusable owner-run evidence checklist template, extracted from the
+  RFC-048 timing checklist in `v1_0_readiness.md`, so owner-run benchmarks,
+  manual QA and release evidence are recorded in project files. Open a
+  dedicated RFC only if it changes release policy or adds gates.
 
-### Considered and declined
+## History
 
-- **`#[non_exhaustive]` on public types before 1.0** (external audit E-01).
-  Declined 2026-09-01. All eleven library crates are published at 0.24.0, and
-  every reverse dependency of every one of them on crates.io is another orbok
-  crate — there are no outside consumers to protect from a variant addition. The
-  build and release workflows are settled. Revisit only if the library crates
-  are promoted as independently reusable, which the FAQ currently half-suggests
-  for `orbok-workers`.
+### The 2026-09-01 external architecture audit
 
-- **Roughly a third of the i18n catalog never renders.** Measured 2026-09-07
-  (Review 207 §2): of **290** `MessageKey`s, exactly **100** are referenced
-  nowhere outside `crates/ui/src/i18n/`. One command reproduces it:
+An independent audit at `3e26f92` returned 76 findings (6 Critical, 23 High);
+its load-bearing claims were verified by execution. Its conclusion was that
+the blockers this roadmap then tracked were not the ones that mattered most.
+Its blockers, and where each ended:
 
-  ```sh
-  comm -23 \
-    <(sed -n '/message_keys! {/,/^}/p' crates/ui/src/i18n.rs \
-        | grep -oE '^ {4}[A-Z][A-Za-z0-9]*,' | tr -d ' ,' | sort -u) \
-    <(grep -rho 'MessageKey::[A-Za-z0-9]*' crates/ --include='*.rs' \
-        --exclude-dir=i18n | sed 's/MessageKey:://' | sort -u)
-  ```
+| # | Blocker | Closed by |
+|---|---|---|
+| 1 | Registered folders were never re-scanned | Task 035 (RFC-037), 0.25.0 |
+| 2 | Reset did not erase the trigram index or the extraction cache | RFC-059, 0.25.0 |
+| 3 | Japanese results ranked worst-first; PDF/DOCX/HTML snippets read the wrong bytes | Task 034 (ranking); RFC-060 (snippets), 0.26.0 |
+| 3a | PDF extraction returned nothing (object ids passed as page numbers) | RFC-060 Amendment 1 §4a.1, 0.25.0 |
+| 4 | The benchmark could not see the model being built on every search | Production: RFC-061 Slices 4–5 (one model per process, search off the GUI thread), 0.25.0. **The bench itself: still open** (RFC-048) |
+| 5 | The DOCX decompression limit trusted a declared header | Task 034 (counts bytes actually read), 0.25.0 |
+| 6 | Result trust, filters, folder scope and source status were inert | RFC-060 and RFC-038, 0.26.0; **the filter UI is still open** (RFC-041) |
+| 7 | The README asserted capabilities that did not exist | Task 034; re-checked 2026-12-30 |
+| — | A released migration had been edited in place | RFC-062, 0.25.0 |
 
-  The `sed` narrowing is load-bearing: without it the first list also picks
-  up `Locale`'s `En`/`Ja` variants, which share the file and the indent, and
-  the count comes out 102 of 292 instead of 100 of 290.
+**Why the tracked schedule had been wrong**, kept because the mechanism is
+general: nine RFCs in `done/` carried `Status: Implemented` while making a
+false claim about the product, because RFC-000's `Implemented` transition
+required no evidence and named no verifier. The acceptance criteria had
+decayed into capability phrasing ("X exists") because nothing ran them.
+RFC-058 §5 fixed the phrasing and RFC-063 added the evidence step: an RFC now
+enters `done/` with a closure record. The 2026-12-30 audit found the same
+mechanism at a smaller scale: a requirement routed in a closure record's
+follow-up list (RFC-059 → RFC-037) and one recorded only in this roadmap (the
+e5 prefixes) were never assigned. **A follow-up is assigned when it is
+written: an amendment, a handoff, or a task, never a sentence alone.**
 
-  **Not 100 separate defects.** The bulk is RFC-041's narrowing and
-  browse-around copy — `SearchNarrowResults`, `SearchClearFilters`, every
-  `FilterKind*`/`FilterChanged*`, `SearchShowNearby` — whose UI Review 201
-  established does not render at all. What is new is the shape of the
-  evidence: the copy was written in full, in **both locales**, and only the
-  rendering is missing.
+### Settled design decisions
 
-  **What it says about the gate we have:** `check-i18n-literals.sh` and the
-  compile-time exhaustive `match` guarantee every key has both translations.
-  Nothing guarantees a key is ever *used*, so complete, translated, reviewed
-  copy for a feature that does not exist passes green.
-
-  **Not made a gate**, deliberately: ~100 keys would fail today, and most
-  become reachable when RFC-060 §7 wires filters, folder scope and
-  browse-around. Revisit after RFC-060 lands, when the residue is small
-  enough to allowlist in the shrink-only shape
-  `rfcs/closures/LEGACY-ALLOWLIST.txt` already uses.
-
-### Future process hardening candidates
-
-- Reusable owner-run evidence checklist template: extract the pattern from the
-  RFC-048 timing evidence checklist so future owner-run benchmarks, manual QA,
-  and release evidence requests are recorded in project files instead of only
-  in chat. Open a dedicated RFC only if the template changes release policy or
-  adds new gates.
+- **GUI**: iced 0.14 via snora (0.77 today) — no WebView, no local HTTP API
+  (RFC-027).
+- **i18n**: compile-time typed catalog, English and Japanese (RFC-031,
+  RFC-052).
+- **SQLite**: one `libsqlite3-sys` shared by localcache and rusqlite
+  (RFC-053, which superseded RFC-002 §16's pin).
+- **Keyword search**: SQLite FTS5, contentless, with
+  `keyword_index_records.fts_rowid` mapping (RFC-007), and a second trigram
+  index for CJK and partial words (RFC-014).
+- **Chunking**: structure-aware (Markdown headings) with a paragraph fallback
+  (RFC-006).
+- **Pipeline**: extract → chunk and keyword-index → embed, each a scheduled
+  job (RFC-036, RFC-056), each file's writes atomic (RFC-006 §12).
 
 ---
 
-> The sections below are historical milestone tracking (v0.1–v0.9 RC), retained
-> as a record. Current planning lives in the two sections above and in
-> [`rfcs/README.md`](rfcs/README.md).
+> The sections below are the milestone record of v0.1–v0.9, kept as written
+> at the time. Several statuses in them were later found false (RFC-063); for
+> any current state, read [`rfcs/README.md`](rfcs/README.md) and the sections
+> above.
 
 ## Milestone Status
 

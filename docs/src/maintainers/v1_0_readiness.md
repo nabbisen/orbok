@@ -10,27 +10,29 @@ Controlling scope:
 - RFC-016: benchmark and retrieval evidence.
 - ROADMAP: v1.0.0 requires explicit project-owner confirmation.
 
-Status as of 2026-07-13: post-v0.24.0, pre-v1.0.0.
+Status as of 2026-12-30 (verified against the code at `724625a`). The gate
+itself is stated in [`ROADMAP.md`](https://github.com/nabbisen/orbok/blob/main/ROADMAP.md),
+"v1.0.0 Gate"; this page holds the commands and the evidence templates.
 
 ## Current State
 
 | Area | State | Evidence source |
 |---|---|---|
-| RFC implementation set | Complete through RFC-046, with RFC-026 archived | [`rfcs/README.md`](../../../rfcs/README.md) |
-| Repository-verifiable release gates | Covered by maintainer docs and CI automation | [`release_readiness.md`](release_readiness.md) |
-| Keyword-only benchmark evidence | Green for the documented 1,000-document release corpus | [`benchmark_report.md`](benchmark_report.md) |
-| `tract` feature build | Blocking feature-matrix gate | [`release_readiness.md`](release_readiness.md) |
-| `cargo deny` | Advisory, not release-blocking | [`dep_audit.md`](dep_audit.md) |
+| RFC implementation set | Each RFC's state, including open work, is in the RFC index | [`rfcs/README.md`](https://github.com/nabbisen/orbok/blob/main/rfcs/README.md) |
+| Repository-verifiable release gates | In CI on every push; listed with their jobs | [`release_readiness.md`](release_readiness.md) |
+| Keyword-only benchmark evidence | Last recorded for v0.23 — before Task 145 rewrote the keyword query and SQLite moved to 3.54, so it no longer measures the current path. CI's `benchmark smoke (10 docs)` runs on every push but is not evidence for the gate | [`benchmark_report.md`](benchmark_report.md) |
+| `tract` feature build | Blocking (`release` job, `feature matrix (tract)`) | [`release_readiness.md`](release_readiness.md) |
+| Dependency advisories, licences and sources | Blocking: `cargo audit --deny warnings`, and `cargo deny check licenses sources` (RFC-067) | [`dep_audit.md`](dep_audit.md) |
 
 ## Remaining v1.0.0 Evidence
 
 | Item | Required evidence | Current state |
 |---|---|---|
-| Real-model benchmark | `orbok-bench-results.json` with `"mode": "hybrid-real-model"` and non-null `model`; recall@5 >= 0.75; p99 <= 200 ms; indexing throughput >= 10 files/s | Failing p99/indexing evidence recorded; RFC-048 recovery in progress |
+| Real-model benchmark | `orbok-bench-results.json` with `"mode": "hybrid-real-model"` and non-null `model`; recall@5 >= 0.75; p99 <= 200 ms; indexing throughput >= 10 files/s | **Failing.** Last run 2026-08-11: p99 157.87 ms (pass), indexing 4.8 files/s (fail). The bench must first follow RFC-048 Amendment 1 (model built once), and the e5 prefixes must be fixed before recall is re-measured — HANDOFF-048's update and HANDOFF-012's follow-up |
 | Manual QA: Linux | Completed checklist from [`release_readiness.md`](release_readiness.md), including accessibility items | Pending owner sign-off |
-| Manual QA: macOS | Completed checklist from [`release_readiness.md`](release_readiness.md), including accessibility items | Pending owner sign-off |
-| Manual QA: Windows | Completed checklist from [`release_readiness.md`](release_readiness.md), including accessibility items | Pending owner sign-off |
-| Release publication evidence | Final archive, checksum, changelog, tag/release-note confirmation | Pending after RC evidence |
+| Manual QA: Windows | Completed checklist from [`release_readiness.md`](release_readiness.md) | Pending owner sign-off |
+| macOS | Automated coverage only, by owner decision (2026-08-15); see [`release_readiness.md`](release_readiness.md), "Platform scope" | No manual pass required |
+| Release publication evidence | Archive, checksum, changelog, tag and release notes | Automated by `release.yml` from 0.33.0 (RFC-068); the owner authorizes each tag |
 | Owner release decision | Explicit project-owner confirmation to cut v1.0.0 | Pending |
 
 ## Real-Model Benchmark Command

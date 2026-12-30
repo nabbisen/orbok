@@ -35,14 +35,24 @@ The **Models** view only shows the state: **Search by meaning** is
 
 ## Changing the embedding model
 
-If you switch embedding models, what orbok already prepared for search
-by meaning becomes incompatible. orbok does not currently invalidate or
-rebuild it automatically — vectors indexed under the previous model remain and are
-not used by the new one. After a model change, choose **Prepare search by
-meaning again** (turn on **Advanced view** in **Settings**, then open
-**Storage**).
+orbok offers one model, `multilingual-e5-small`, and prepares any file it
+has not yet prepared for search by meaning in the background, including when
+you set the model up after adding folders.
 
-## Recommended models
+If you choose a **different** model from your own files, orbok does not yet
+tell it apart from the one it offers: what it prepared with the old model is
+mixed with the new one, and results get worse. After changing to a different
+model, choose **Prepare search by meaning again** (turn on **Advanced view**
+in **Settings**, then open **Storage**). This is a known defect, being fixed
+(Open Work in
+[`ROADMAP.md`](https://github.com/nabbisen/orbok/blob/main/ROADMAP.md)).
 
-See the [orbok model compatibility list](https://github.com/nabbisen/orbok/wiki/Models)
-(external link, maintained separately).
+## Which model
+
+The model orbok downloads is
+[`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)
+(MIT licence, 384 dimensions), at a pinned revision whose every file's size
+and SHA-256 orbok checks before using it. It was chosen for Japanese and
+English search on an ordinary computer's CPU (RFC-021). A folder you choose
+must contain the same two files, `onnx/model.onnx` and `tokenizer.json`; a
+model that does not produce 384 dimensions does not work with orbok.

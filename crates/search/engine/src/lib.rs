@@ -1,22 +1,22 @@
 //! # orbok-search
 //!
-//! Retrieval layer, milestone M6 scope: the [`KeywordSearchEngine`]
-//! trait (RFC-007 §6) and its SQLite FTS5 implementation over the
-//! contentless `chunk_fts` table.
+//! orbok's retrieval layer: keyword search over two contentless SQLite FTS5
+//! indexes (`chunk_fts`, unicode61, RFC-007; `chunk_fts_trigram`, for CJK and
+//! partial words, RFC-014), exact vector search, hybrid fusion by Reciprocal
+//! Rank Fusion (RFC-009), excerpts, and result trust (RFC-038, RFC-060).
 //!
 //! Design properties:
-//! - **no retrievable text**: the index is contentless (RFC-007 §8.1) —
-//!   matching works, but no stored document text can be read back;
-//!   display snippets load dynamically from source files via
-//!   `chunk_locations`;
-//! - **engine behind a trait**: Tantivy or another engine can replace
-//!   FTS5 later (RFC-007 §6) without touching callers;
+//! - **no retrievable text in the index**: both FTS5 tables are contentless
+//!   (RFC-007 §8.1); excerpts are read from the source file by line, or from
+//!   the extracted-text cache for PDF, DOCX and HTML (RFC-060 §6);
+//! - **only searchable folders are read**: excerpts go through a path guard
+//!   that admits only registered, unpaused folders (RFC-060);
 //! - **safe query building**: user input is converted into quoted FTS5
-//!   phrase terms, never spliced into MATCH syntax (RFC-015 §13).
+//!   phrase terms, never spliced into MATCH syntax (RFC-015 §13);
+//! - **engine behind a trait**: another keyword engine can replace FTS5
+//!   (RFC-007 §6) without touching callers.
 //!
-//! Japanese segmentation is explicitly deferred to RFC-014: unicode61
-//! treats a CJK run as a single token, so exact runs match but partial
-//! Japanese terms do not. The keyword strategy RFC owns that gap.
+//! Built for the orbok application; the API is not promised to be stable.
 
 pub mod filter;
 mod fts5;

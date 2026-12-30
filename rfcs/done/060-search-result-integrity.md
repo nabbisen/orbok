@@ -3,7 +3,7 @@
 **Project:** orbok\
 **RFC:** 060\
 **Title:** Search Result Integrity\
-**Status:** Implemented (main; release pending)\
+**Status:** Implemented (0.26.0)\
 **Accepted:** 2026-09-02 by the project owner\
 **Target milestone:** retrieval correctness\
 **Date:** 2026-09-01\

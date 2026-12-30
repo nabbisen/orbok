@@ -37,8 +37,11 @@ by meaning is set up.
 ## Keyword tips
 
 - Use the full identifier: `ERR-4042`, `client_secret`, `refresh_token`
-- Quote multi-word phrases are not yet supported in v0.x
+- Every word you type must appear. Quotation marks do not search for an
+  exact phrase, and words like `OR` or `NOT` are searched as words.
 - Use Keyword mode for source code and log searches
+- To narrow results by kind of file or by date: not available yet. You can
+  choose the folder to search in (above).
 
 ## Japanese search
 
@@ -58,7 +61,10 @@ show when **Advanced view** is on.
 | Needs update | Source file changed since this chunk was indexed |
 | File not found | orbok cannot find the source file (moved, deleted, or its drive is disconnected) |
 
-## Snippets
+## Excerpts
 
-Snippets are loaded dynamically from the original source file. If the
-source file is missing, the snippet shows "(preview unavailable)".
+The excerpt under each result is read from the file itself for text,
+Markdown, CSV and code, and from the text orbok extracted for PDF, DOCX and
+HTML. If the file is gone, or its extracted text was cleared, the result
+shows "(preview unavailable)" in its place. Only files in a folder you added, and not paused, are ever
+read.

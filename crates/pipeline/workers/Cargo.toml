@@ -1,6 +1,6 @@
 [package]
 name        = "orbok-workers"
-description = "orbok pipeline workers: extraction → chunking → keyword indexing (M5/M6)"
+description = "orbok indexing pipeline: extraction, chunking, keyword and embedding indexing, the scheduler, cleanup, recovery and the trusted model download"
 readme      = "../../../README.md"
 version.workspace       = true
 edition.workspace       = true

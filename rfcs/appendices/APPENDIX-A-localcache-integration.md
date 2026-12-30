@@ -3,7 +3,12 @@
 **Project:** orbok  
 **Appendix:** A  
 **Title:** Use of `localcache` v0.19.1 as the Local Cache Engine  
-**Status:** Draft  
+**Status:** Adopted. orbok uses `localcache` as written here, as amended in
+§21 and after it; the version today is 0.26 (`Cargo.toml`), and the
+rusqlite/`libsqlite3-sys` alignment is RFC-053's. Only the
+`extract-segments` namespace is in use (Amendment of 2026-09-23). *(Status
+corrected 2026-12-30; it read "Draft" while the code, the README and the
+architecture overview all relied on it.)*  
 **Date:** 2026-06-06  
 
 ---

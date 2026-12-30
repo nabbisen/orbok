@@ -3,7 +3,8 @@
 **Project:** orbok  
 **RFC:** 011  
 **Title:** Storage Dashboard and Cleanup UX  
-**Status:** Implemented (unreleased)
+**Status:** Implemented (0.27.0)
+**Amended:** 2026-09-23 (Amendment 2, §10a), 2026-12-30 (Amendment 3, §10b: two buttons that clear nothing are removed; open until HANDOFF-011 follow-up lands)
 **Target Milestone:** M10  
 **Date:** 2026-06-06  
 
@@ -314,6 +315,41 @@ whole category (it previously could, since summing an `Unknown`
 namespace measurement demoted an otherwise-successful catalog reading).
 The mapping above is left as written for its one still-real row, rather
 than rewritten, with this amendment as the record for the other four.
+
+## 10b. Amendment 3 (2026-12-30) — two buttons that clear nothing, and a line named for the wrong thing
+
+**Written by the architect, 2026-12-30**, from the documentation audit of
+that date, confirmed in the code at `724625a`.
+
+Amendment 2 removed the cache namespaces that never had a producer, but left
+three catalog tables of the same kind: `snippet_cache`, `search_result_cache`
+and `search_queries` (`0001_baseline.sql`). **No released version writes any
+of them**; only cleanup, Reset and this dashboard's measurement read them. So:
+
+- **Clear temporary previews** (`CleanupAction::ClearSnippetCache`) and
+  **Clear old search results** (`ClearExpiredSearchCache`) can never free
+  anything, yet each reports that it did;
+- the default Storage view's third line, **Temporary previews**, sums
+  `SnippetCache`, `SearchCache` and `TemporaryExtraction`. The first two are
+  always empty, so the line is in fact the **extracted text of the person's
+  documents**, under a name that says "previews".
+
+**Decision.**
+
+1. The two buttons, their two Advanced-view categories, their notices and
+   their `CleanupAction` variants are removed.
+2. The default view's third line is named for what it holds: **Extracted
+   text** (ja: 抽出したテキスト, the Advanced view's existing category
+   name), and sums `TemporaryExtraction` only.
+3. The three tables are dropped by a new migration (RFC-062's rules: a new
+   file, never an edit), and leave Reset's delete order, the storage
+   measurement and the cleanup code.
+4. A producer for previews or a result cache, if one is ever built, brings its
+   own table, category and button with it, and this RFC is amended again.
+
+Criterion 9 ("text-bearing caches can be deleted") is unaffected: **Clear
+extracted text** stays. Implementation:
+`rfcs/handoffs/HANDOFF-011-follow-up-what-storage-shows.md`.
 
 ---
 

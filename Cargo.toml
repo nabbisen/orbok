@@ -21,7 +21,7 @@ edition                 = "2024"
 rust-version            = "1.91"
 license                 = "Apache-2.0"
 authors                 = ["nabbisen"]
-categories              = ["gui", "development-tools", "text-processing", "visualization"]
+categories              = ["gui", "text-processing"]
 keywords                = ["gui", "search", "text", "pdf"]
 repository              = "https://github.com/nabbisen/orbok"
 

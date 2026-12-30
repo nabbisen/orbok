@@ -10,6 +10,7 @@
 - [Searching](users/searching.md)
 - [Storage and Cleanup](users/storage.md)
 - [Local AI Models](users/models.md)
+- [Keyboard Shortcuts](users/keyboard.md)
 - [FAQ](users/faq.md)
 
 ## For Intermediate Users
@@ -23,8 +24,8 @@
 - [Accessibility](maintainers/accessibility.md)
 - [Local Development](maintainers/development.md)
 - [Testing Guide](maintainers/testing.md)
-- [RFC Index](maintainers/rfcs.md)
+- [RFCs](maintainers/rfcs.md)
 - [Release Readiness](maintainers/release_readiness.md)
 - [v1.0.0 Readiness Ledger](maintainers/v1_0_readiness.md)
-- [Benchmark Report](maintainers/benchmark_report.md)
+- [Benchmark Evidence](maintainers/benchmark_report.md)
 - [Dependency Audit](maintainers/dep_audit.md)

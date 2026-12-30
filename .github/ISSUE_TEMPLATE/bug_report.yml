@@ -56,9 +56,9 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: OS, Rust version, target, and anything else relevant.
+      description: OS, how you installed orbok, and anything else relevant.
       placeholder: |
-        OS:
-        rustc:
-        cargo:
-        target:
+        OS and version:
+        Installed from: (crates.io / release archive / Microsoft Store / Flatpak / built from source)
+        Text size and theme, if the problem is on screen:
+        rustc (only if you built orbok yourself):

@@ -1,6 +1,6 @@
 [package]
 name        = "orbok-search"
-description = "orbok retrieval: keyword search engine trait and FTS5 implementation (RFC-007)"
+description = "orbok retrieval: keyword (FTS5 and trigram), vector and hybrid RRF search, excerpts and result trust (RFC-007, RFC-009, RFC-014, RFC-060)"
 readme      = "../../../README.md"
 version.workspace       = true
 edition.workspace       = true

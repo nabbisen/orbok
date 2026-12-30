@@ -3,7 +3,7 @@
 **Project:** orbok\
 **RFC:** 064\
 **Title:** What a Folder Covers\
-**Status:** Implemented (unreleased)\
+**Status:** Implemented (0.27.0)\
 **Accepted:** 2026-09-24 by the project owner\
 **Implemented:** 2026-09-25 (Tasks 113 and 114)\
 **Target milestone:** folder management\

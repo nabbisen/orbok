@@ -18,4 +18,15 @@ Thanks for understanding the scope and spirit of the project.
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+CI also checks, on every push:
+
+- **New dependencies:** permissive licences or MPL-2.0 only, never GPL or
+  LGPL, and from crates.io only (`cargo deny check licenses sources`,
+  RFC-067).
+- **The UI:** no literal sizes or colours in views
+  (`scripts/check-design-tokens.sh`), and every visible word in both English
+  and Japanese through the typed catalog (`scripts/check-i18n-literals.sh`).
+- **The catalog:** a released migration is never edited; add a new one
+  (RFC-062).
+
 See [Local Development](../docs/src/maintainers/development.md) for the full test suite and how to run the app.

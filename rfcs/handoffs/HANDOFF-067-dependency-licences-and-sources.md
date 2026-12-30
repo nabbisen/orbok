@@ -4,7 +4,7 @@
 **RFC:** 067\
 **Lifecycle stage:** implemented (`4dd59d7`) and accepted 2026-12-02; ships with the release after 0.32.0, then the closure record.\
 **Primary owner:** `deny.toml` (new), `.github/workflows/ci.yml`, `scripts/`, `docs/src/maintainers/`, `README.md`\
-**RFC:** [`../accepted/067-dependency-licences-and-sources.md`](../accepted/067-dependency-licences-and-sources.md)
+**RFC:** [`../done/067-dependency-licences-and-sources.md`](../done/067-dependency-licences-and-sources.md)
 
 > **Scope rule:** enforce the policy as written. Don't widen the allow-list
 > to make something pass; a licence that isn't listed is reported, and the

@@ -1,7 +1,7 @@
 //! # orbok-ui
 //!
-//! The orbok GUI layer: snora 0.25 (iced 0.14) views, the navigation
-//! shell, and the typed i18n message catalog.
+//! The orbok GUI layer: snora (iced 0.14) views, the navigation shell,
+//! and the typed i18n message catalog.
 //!
 //! Boundary rules (RFC-027):
 //! - this crate performs **no file-system access** and **no database

@@ -1,13 +1,16 @@
 //! # orbok-workers
 //!
-//! Synchronous pipeline workers for M5/M6: pull queued jobs from the
-//! catalog and execute them in dependency order.
+//! orbok's indexing pipeline and the work around it: workers that pull
+//! queued jobs from the catalog and run them in dependency order, the
+//! scheduler that runs them, cleanup, recovery, and the trusted model
+//! download (RFC-050).
 //!
 //! **Worker chain (per file):**
 //! ```text
 //! [Scan queues Extract]
-//!   → ExtractionWorker  (extract + cache + record)
-//!   → ChunkAndIndexWorker (chunk + FTS index + chunk_locations)
+//!   → ExtractionWorker    (extract + cache + record)
+//!   → ChunkAndIndexWorker (chunk + both keyword indexes + chunk_locations)
+//!   → EmbeddingWorker     (vectors, when a model is set up)
 //! ```
 //!
 //! Failure isolation: one file's failure never stops the whole run

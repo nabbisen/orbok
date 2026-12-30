@@ -1,8 +1,8 @@
 //! # orbok-models
 //!
-//! Local AI model vocabulary (RFC-012). Milestone M1–M6 only needs the
-//! shared types and the "what is available" summary the UI shows; the
-//! install/locate/validate workflow lands in M12.
+//! Local AI model vocabulary (RFC-012): the shared model types, what is
+//! available, the default model's trust root and download plan (RFC-029,
+//! RFC-050, Appendix B), and the model store.
 //!
 //! Privacy rule carried from the requirements: model *download* is the
 //! only network operation orbok may ever perform, it is explicit, and

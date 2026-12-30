@@ -172,6 +172,15 @@ existing `BadgeFused` precedent for a superseded-but-still-valid key.
 → where verified: commit `60f8602`; `check-i18n-literals.sh` passing (no
 unrouted literal source text in the Sources view), CI run 33736428344.
 
+### 11. A file a scan of a reachable folder confirms gone leaves nothing derived from its content behind.
+
+*(Added by Amendment 2, §19a, 2026-12-30, after this record was written.)*
+→ **open.** Not built: the scan marks such a file's chunks `stale` and keeps
+them, both keyword indexes' rows, its vectors and its extracted text
+(`ChunkRepository::deactivate_for_missing_files`). Built and evidenced by
+`rfcs/handoffs/HANDOFF-059-follow-up-what-orbok-keeps.md` §2 and §4.2; this
+entry is replaced by that evidence when it lands.
+
 ---
 
 ## Criteria not met, and why RFC-037 closes anyway

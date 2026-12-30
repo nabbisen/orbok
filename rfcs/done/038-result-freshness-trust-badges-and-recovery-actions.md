@@ -4,7 +4,7 @@
 **Former project name:** orbit  
 **RFC:** 038  
 **Title:** Result Freshness, Trust Badges, and Recovery Actions  
-**Status:** Implemented (main; release pending)
+**Status:** Implemented (0.26.0)
 **Target milestone:** Search result trust / UX honesty  
 **Date:** 2026-06-18  
 

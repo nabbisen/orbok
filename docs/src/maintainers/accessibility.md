@@ -222,7 +222,7 @@ fix was a binding map first and a focus-target problem second).
    (`crates/ui/src/shell.rs`), turned into that `Task` by
    `orbok_ui::focus_traverse` (`crates/app/src/router.rs`). `traverse`'s
    own operation also carries focus on from the control last clicked
-   (RFC-121), not iced's behaviour.
+   (snora RFC-121), not iced's behaviour.
 3. **Only `text_input`/`text_editor` implement iced's own `Focusable`
    trait** in `iced_widget-0.14.2` — unchanged. But Task 151 §2.1/§2.2
    rebuilt every plain `iced::widget::button` with an `on_press` as
@@ -255,7 +255,7 @@ have moved focus twice, once inside `render`, once from the now-dead
 key_map_tab_does_nothing`), proving the deleted arms stay deleted. The
 startup-failure window (`crates/ui/src/views/startup_failure.rs`) is not
 `render` -- it has no `AppLayout` -- so it gets nothing for free; it is
-wrapped in `snora::keyboard::answer_tab` instead, the function RFC-161
+wrapped in `snora::keyboard::answer_tab` instead, the function snora RFC-161
 provides for exactly a window that holds more than (or none of) `render`.
 Both are proven the same way: `iced_test::Simulator::tap_key` on the
 real view (not the pure key map) must return `event::Status::Captured`
@@ -277,8 +277,8 @@ irrelevant to whether the resulting action is *reachable*.
 map below. For "does Tab actually reach this control", Task 151 added
 `crates/ui/src/tests/task151_keyboard_matrix.rs`: every real control
 across Task 148's own page fixtures is confirmed as a genuine
-`Candidate::Focusable`, not only a visible label — **but whether running
-`traverse`'s `Task` actually *moves* focus there, in order, is not
+`Candidate::Focusable`, not only a visible label — **but whether the
+focus operation snora runs for Tab actually *moves* focus there, in order, is not
 asserted by any automated test**. `iced_test::Simulator` has no runtime
 and no public way to run an arbitrary `Operation`; this is the same gap
 snora's own upstream test suite documents rather than papers over
@@ -294,7 +294,7 @@ navigation/list/dialog surface:
 | `Ctrl/Cmd + ,` | Open Settings |
 | `Ctrl/Cmd + 1`..`6` | Jump directly to a view, in the sidebar/tab-bar order (Task 124): 1 Search, 2 Folders, 3 Preparing, 4 Models, 5 Settings, 6 Storage |
 | `Tab` / `Shift+Tab` | Move focus among **every real control on the page** (Task 151): the 4 text inputs, and every `snora::control`/`toggler`/`radio_group` -- not only the text inputs, as before Task 151. A choice is one stop for its whole group (HANDOFF-066 follow-up §3) -- see the Arrow row below for movement inside it |
-| `Arrow Down`/`Up`/`Left`/`Right` (a choice group focused) | Move the selection to the next/previous *available* option, skipping one that cannot be chosen, in both directions, wrapping at the ends (RFC-146 R-2) |
+| `Arrow Down`/`Up`/`Left`/`Right` (a choice group focused) | Move the selection to the next/previous *available* option, skipping one that cannot be chosen, in both directions, wrapping at the ends (snora RFC-146 R-2) |
 | `Escape` | Close overlay / dismiss notice / **skip or back out of the wizard** / **cancel an in-progress model download** / cancel a confirm dialog / clear a list selection (priority order, first match wins) |
 | `Enter` (search input focused) | Submit search |
 | `Enter` (not typing) | Confirm whichever dialog/wizard page/list selection is active, if any (§ below) — on the Setup page this downloads the reviewed model |
@@ -349,7 +349,7 @@ option disabled, not the whole group) and 0.74 grows every option to the
 44 px floor on its own (§2.5.8 below) -- the two gaps Review 328 found
 are both closed upstream, not worked around in orbok. An unavailable
 option (still just "By meaning", before a model is configured) is shown,
-drawn with a slash across it (RFC-150), and is correctly skipped by the
+drawn with a slash across it (snora RFC-150), and is correctly skipped by the
 arrow keys and by a click -- the normal behaviour of a disabled option,
 not a half-reachable page. Every *available* option, including on that
 same row, is reachable by the arrow keys once the group has focus,

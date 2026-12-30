@@ -3,9 +3,9 @@
 **Project:** orbok\
 **RFC:** 067\
 **Title:** Dependency Licences and Sources\
-**Status:** Accepted\
+**Status:** Implemented (0.32.0)\
 **Accepted:** 2026-12-02 by the project owner ("orbok stays Apache-2.0. MPL-2.0 can be accepted. GPL and LGPL never."; the enforcement recommended here, accepted the same day)\
-**Target milestone:** the release after 0.32.0\
+**Implemented:** 2026-12-02 (`4dd59d7`, HANDOFF-067, accepted in Review 333), released in 0.32.0 — the target was "the release after 0.32.0", but the commit landed before the 0.32.0 tag. Closed 2026-12-30. Closure record: `rfcs/closures/067-dependency-licences-and-sources.md`\
 **Date:** 2026-12-02\
 **Related RFCs:** RFC-017 (packaging and distribution); RFC-051 (the reviewed source archive)\
 **Related documents:** `docs/src/maintainers/dep_audit.md` (the 2026-07-11 cargo-deny deferral, which this RFC ends)

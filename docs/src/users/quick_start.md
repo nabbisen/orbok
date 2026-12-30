@@ -43,6 +43,7 @@ directory, and settings in the platform config directory:
 | Platform | Data (catalog/cache/models) | Settings |
 |---|---|---|
 | Linux | `~/.local/share/orbok/` | `~/.config/orbok/` |
+| Linux (Flatpak) | `~/.var/app/io.github.nabbisen.orbok/data/orbok/` | `~/.var/app/io.github.nabbisen.orbok/config/orbok/` |
 | macOS | `~/Library/Application Support/orbok/` | same directory as data |
 | Windows | `%LOCALAPPDATA%\orbok\` | `%APPDATA%\orbok\` (Roaming) |
 
