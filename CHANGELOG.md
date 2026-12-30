@@ -13,7 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- `zbus` is updated to 5.19.1 (RUSTSEC-2026-0724).
+- `zbus` is updated to 5.19.2 (RUSTSEC-2026-0724, RUSTSEC-2026-0740), and
+  `zvariant` to 5.15.2 (RUSTSEC-2026-0741): a D-Bus message could cut
+  orbok off from D-Bus or use up its memory.
 
 ### Changed
 

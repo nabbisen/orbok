@@ -18,6 +18,15 @@
 The log below is newest first. Its version tables are snapshots of their
 date.
 
+## 2026-12-30 zbus 5.19.2 and zvariant 5.15.2 (RUSTSEC-2026-0740, -0741)
+
+Two advisories published 2026-12-29 turned CI's Security gate red on the
+next push (run `52708626653`), as intended. Both are patched inside the
+existing requirements: `cargo update -p zbus -p zvariant` moved exactly
+four packages (`zbus` and `zbus_macros` 5.19.1 → 5.19.2, `zvariant` 5.15.1
+→ 5.15.2, `zvariant_utils` 4.2.0 → 4.2.1), checked with `--dry-run` first.
+No waiver.
+
 ## 2026-12-29 Task 161: zbus 5.19.1 (RUSTSEC-2026-0724)
 
 `zbus` moved to 5.19.1, which fixes RUSTSEC-2026-0724, with `cargo update`
