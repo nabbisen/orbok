@@ -429,9 +429,8 @@ reported a live run not completing rather than silently skipping it.
 
 ## When the expensive checks run
 
-(`.git-exclude/rules/project-instructions-gui-common.md`'s "Don't repeat
-an expensive pass on unchanged code" rule, restated for this project's
-own three passes):
+The project's rule is not to repeat an expensive pass on unchanged code.
+For orbok's three passes:
 
 - **The upgrade pass** (the previous release's binary opens a profile
   this release wrote, or vice versa): when a migration, the settings
@@ -447,13 +446,12 @@ Each of the first two still runs at least once per release, on the
 release commit, whether or not its own trigger fired since the last one.
 
 **Since Task 155, all three run together on CI** (`.github/workflows/
-release-checks.yml`, `workflow_dispatch` only — dispatched by hand
-before tagging a release, never automatically; see
-`release_readiness.md`), instead of locally through
-`.git-exclude/tools/cool-run.sh`. Run them locally only when CI can't
-(no network egress from a sandboxed environment, debugging a failure
-CI itself cannot explain) — through `cool-run.sh`, per the Local
-Machine Resource Rules, not bare.
+release-checks.yml`, `workflow_dispatch` only — dispatched by hand on
+the release commit before tagging; `release.yml`'s `verify` job refuses a
+tag whose commit has no green run; see `release_readiness.md`). Run them
+locally only when CI can't (no network egress from a sandboxed
+environment, a failure CI itself cannot explain), at low priority and one
+at a time, so the machine stays usable.
 
 ## CI gates
 
