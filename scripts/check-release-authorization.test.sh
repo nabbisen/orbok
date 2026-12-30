@@ -53,4 +53,11 @@ out="$(check bad-format main 2>&1)" && fail "(e) expected exit 1 for a malformed
 grep -q "no 'Authorized" <<<"$out" || fail "(e) expected the missing-authorization message, got: $out"
 echo "ok: (e) a malformed Authorized line is refused"
 
+# (f) Task 163 §7: the full-ref form (`refs/tags/good`) must be accepted
+# exactly like the bare name (c) -- `git tag -l --format=...` used to take
+# its argument as a name *pattern*, so the full ref never matched and this
+# wrongly failed with "no 'Authorized' line".
+check refs/tags/good main >/dev/null 2>&1 || fail "(f) expected exit 0 for the full-ref form of an authorized tag"
+echo "ok: (f) the full-ref form of an authorized tag is accepted"
+
 echo "check-release-authorization.test.sh: ok"

@@ -166,9 +166,12 @@ pub fn add_source(
     };
 
     // RFC-003 acceptance: warn before indexing sensitive directories.
+    // Task 163 §4: the warning's kind (`w`) says enough on its own; the
+    // folder's own full path added nothing a person needs and, under
+    // Flatpak, stderr can reach the system journal.
     let sensitive = orbok_fs::sensitive_warning(std::path::Path::new(&canonical), home);
     if let Some(w) = sensitive {
-        tracing::warn!(path = %canonical, warning = w, "sensitive source added");
+        tracing::warn!(warning = w, "sensitive source added");
     }
 
     Ok(AddSourceOutcome::Added {

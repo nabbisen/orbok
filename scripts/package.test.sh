@@ -142,6 +142,19 @@ check "force-tracked forbidden path is excluded from the archive by policy" "0" 
 git rm -rq .git-exclude
 git commit -q -m "remove the accidentally-tracked path"
 
+# ── Task 163 §6: .claude/, force-tracked, excluded the same way ─────────
+mkdir -p .claude
+echo "local agent settings" > .claude/settings.local.json
+git add -f .claude/settings.local.json
+git commit -q -m "accidentally track .claude"
+claude_pkg_status=0
+run_package 1.0.3-claude >"$tmp_work/pkg-claude.log" 2>&1 || claude_pkg_status=$?
+check "packaging succeeds with a force-tracked .claude present" "0" "$claude_pkg_status"
+in_archive="$(tar tf dist/orbok-1.0.3-claude.tar.gz | grep -c "\.claude" || true)"
+check "force-tracked .claude is excluded from the archive by policy" "0" "$in_archive"
+git rm -rq .claude
+git commit -q -m "remove the accidentally-tracked .claude path"
+
 # ── Filename containing spaces ────────────────────────────────────────────
 echo "spaced" > "docs/a file with spaces.md"
 git add "docs/a file with spaces.md"

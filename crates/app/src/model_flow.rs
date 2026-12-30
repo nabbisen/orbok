@@ -582,6 +582,85 @@ mod tests {
         );
     }
 
+    // Task 163 §2: `network_start_requires_the_explicit_consent_state`
+    // (the pre-rewrite design's version of this test) was removed when
+    // this controller replaced it in d4e958b and never replaced in turn.
+    // `confirmation_is_synchronous_and_duplicate_safe` above only proves
+    // the *consent* screen is idempotent; nothing proved that every other
+    // screen refuses the message outright. One case per real
+    // `WizardState` variant that is not `DownloadConsent`, plus no wizard
+    // open at all.
+    #[test]
+    fn confirm_model_download_only_starts_from_the_open_consent_screen() {
+        fn assert_refused(label: &str, mut state: AppState) {
+            let before = state.wizard.clone();
+            assert_eq!(
+                reduce(&mut state, &Message::ConfirmModelDownload),
+                Some(ModelFlowEffect::None),
+                "{label}: must not start a download"
+            );
+            assert_eq!(
+                state.wizard, before,
+                "{label}: wizard state must be untouched"
+            );
+        }
+
+        assert_refused("no wizard open", AppState::default());
+
+        assert_refused(
+            "NotConfigured",
+            AppState {
+                wizard: Some(WizardState::NotConfigured),
+                ..AppState::default()
+            },
+        );
+
+        assert_refused(
+            "FileMissing",
+            AppState {
+                wizard: Some(WizardState::FileMissing {
+                    previous_dir: "/old/model".into(),
+                    checks: Vec::new(),
+                }),
+                ..AppState::default()
+            },
+        );
+
+        assert_refused(
+            "Checked",
+            AppState {
+                wizard: Some(WizardState::Checked {
+                    model_dir: "/user/model".into(),
+                    checks: Vec::new(),
+                    all_ok: false,
+                }),
+                ..AppState::default()
+            },
+        );
+
+        assert_refused("Ready", ready_state());
+
+        let mut downloading = consent_state();
+        reduce(&mut downloading, &Message::ConfirmModelDownload);
+        assert!(matches!(
+            downloading.wizard,
+            Some(WizardState::Downloading { .. })
+        ));
+        assert_refused("Downloading", downloading);
+
+        assert_refused(
+            "DownloadFailed",
+            AppState {
+                wizard: Some(WizardState::DownloadFailed {
+                    presentation: ModelDownloadConsent::trusted_default("/managed/models".into()),
+                    return_to: ModelConsentReturn::NotConfigured,
+                    failure: ModelDeliveryFailure::Connection,
+                }),
+                ..AppState::default()
+            },
+        );
+    }
+
     // Task 025 §4.1/§4.5: cancelling marks the state without leaving
     // `Downloading` yet (see `WizardState::Downloading::cancelling`'s doc
     // comment for why staying put matters), and asks for the real effect

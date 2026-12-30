@@ -7,8 +7,8 @@ use orbok_db::repo::ManagedGenerationRepository;
 use orbok_models::{
     DEFAULT_TRUSTED_MODEL, DownloadAction, DownloadPlan, ManagedGenerationId,
     ManagedGenerationSnapshot, ManagedModelStore, ModelReadiness, ModelStoreLockError,
-    TrustedModelManifest, build_download_plan, check_app_managed_model_readiness,
-    validate_initial_url, validate_redirect_url,
+    PRODUCTION_HTTP_CLIENT_POLICY, TrustedModelManifest, build_download_plan,
+    check_app_managed_model_readiness, validate_initial_url, validate_redirect_url,
 };
 use sha2::Digest as _;
 use std::path::{Path, PathBuf};
@@ -609,12 +609,27 @@ fn production_client(
         .map_err(|_| ModelDeliveryError::TrustPolicy)
 }
 
+// Task 163 §3: built from `PRODUCTION_HTTP_CLIENT_POLICY` itself, not a
+// hand-written copy of what it says -- a change to the policy now has a
+// real effect here, provable by `credential_bearing_proxy_environment_
+// cannot_influence_routing` (proxy fields) and
+// `cross_host_redirect_drops_authorization_cookie_and_referer` (the
+// referer field) below. `credential_store`/`cookie_store` have no
+// corresponding `ClientBuilder` call: reqwest does neither unless asked
+// (no credential-store integration exists at all; the cookie store is
+// off unless `.cookie_store(true)` is called, which nothing here does),
+// so the policy's `false` for each is a true statement about the
+// builder below with nothing left to wire.
 fn base_client_builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
-        .no_proxy()
-        .referer(false)
+    let policy = PRODUCTION_HTTP_CLIENT_POLICY;
+    let mut builder = reqwest::Client::builder()
+        .referer(policy.automatic_referer)
         .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(REQUEST_TIMEOUT)
+        .timeout(REQUEST_TIMEOUT);
+    if !policy.automatic_proxy_discovery && !policy.explicit_proxy {
+        builder = builder.no_proxy();
+    }
+    builder
 }
 
 fn create_parent(path: &Path) -> Result<(), ModelDeliveryError> {
@@ -1818,6 +1833,70 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.text().await.unwrap(), "ok");
+    }
+
+    // Task 163 §3: against the real `base_client_builder()` (what
+    // `production_client` actually calls), not a pure function that only
+    // compared itself with a copy of its own literal. Two local servers,
+    // a different port each -- reqwest's own `redirect::remove_sensitive_
+    // headers` treats a port change alone as "cross host" -- the first
+    // answers with a redirect to the second, carrying `Authorization` and
+    // `Cookie` on the first request; the second's raw bytes (read off the
+    // socket directly, never through reqwest's own header parsing) must
+    // show neither header, nor the `Referer` `automatic_referer: false`
+    // forbids.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cross_host_redirect_drops_authorization_cookie_and_referer() {
+        let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let second_addr = second.local_addr().unwrap();
+        let second_server = tokio::spawn(async move {
+            let (mut stream, _) = second.accept().await.unwrap();
+            let mut request = vec![0_u8; 4096];
+            let read = stream.read(&mut request).await.unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .await
+                .unwrap();
+            String::from_utf8(request[..read].to_vec()).unwrap()
+        });
+
+        let first = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let first_addr = first.local_addr().unwrap();
+        let first_server = tokio::spawn(async move {
+            let (mut stream, _) = first.accept().await.unwrap();
+            let mut request = vec![0_u8; 4096];
+            let _ = stream.read(&mut request).await.unwrap();
+            let body = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://{second_addr}/second\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(body.as_bytes()).await.unwrap();
+        });
+
+        let client = base_client_builder().build().unwrap();
+        let response = client
+            .get(format!("http://{first_addr}/first"))
+            .header("Authorization", "Bearer secret-token")
+            .header("Cookie", "session=secret-session")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.text().await.unwrap(), "ok");
+
+        first_server.await.unwrap();
+        let second_request = second_server.await.unwrap().to_ascii_lowercase();
+        assert!(second_request.starts_with("get /second http/1.1\r\n"));
+        assert!(
+            !second_request.contains("authorization:"),
+            "Authorization must not cross a redirect to a different host/port: {second_request}"
+        );
+        assert!(
+            !second_request.contains("cookie:"),
+            "Cookie must not cross a redirect to a different host/port: {second_request}"
+        );
+        assert!(
+            !second_request.contains("referer:"),
+            "automatic_referer: false must keep Referer off entirely: {second_request}"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

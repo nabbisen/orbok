@@ -304,8 +304,21 @@ jobs:
       - name: dependency licence/source policy gate
         run: cargo deny check licenses sources
 
+      # Task 163 §1: a filter that matches nothing still exits 0 ("0
+      # tests run") -- that was exactly how this step went on reporting
+      # green while running an empty, self-referential test instead of
+      # the real security tests. Counted and checked before running, not
+      # trusted to the run's own exit code.
       - name: security unit tests
-        run: cargo test -p orbok-workers security -- --test-threads=1
+        run: |
+          set -euo pipefail
+          count="$(cargo test -p orbok-workers security -- --list 2>/dev/null | grep -c ': test$')"
+          echo "security unit tests matched: $count"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::no test matched the 'security' filter in orbok-workers -- this gate would silently run nothing" >&2
+            exit 1
+          fi
+          cargo test -p orbok-workers security -- --test-threads=1
 
   # ── MSRV gate (RFC-053, Task 036) ──────────────────────────────────
   # RFC-053's stated purpose is "a measured, not declared, MSRV" --

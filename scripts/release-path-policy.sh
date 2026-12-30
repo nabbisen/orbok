@@ -31,6 +31,7 @@ release_path_excluded() {
     .git-exclude|.git-exclude/*) return 0 ;;
     .agents|.agents/*) return 0 ;;
     .codex|.codex/*) return 0 ;;
+    .claude|.claude/*) return 0 ;;
     dist|dist/*) return 0 ;;
     docs/book|docs/book/*) return 0 ;;
     *.tar.gz|*.tar.gz.sha256) return 0 ;;

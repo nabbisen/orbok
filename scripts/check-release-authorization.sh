@@ -36,7 +36,14 @@ if [ "$type" != "tag" ]; then
   exit 1
 fi
 
-message="$(git_ tag -l --format='%(contents)' "$tag_ref")"
+# Task 163 §7: `git tag -l --format=...` takes its argument as a name
+# *pattern* matched against bare tag names -- a full ref like
+# `refs/tags/0.33.0` never matches, silently yielding an empty message and
+# a wrong "no Authorized line" failure. `for-each-ref` takes a real ref
+# instead, so the tag name is normalized to its bare form first and
+# re-prefixed, accepting both `0.33.0` and `refs/tags/0.33.0`.
+tag_name="${tag_ref#refs/tags/}"
+message="$(git_ for-each-ref --format='%(contents)' "refs/tags/$tag_name")"
 if ! grep -qE '^Authorized: [0-9]{4}-[0-9]{2}-[0-9]{2} \(Owner Task [0-9]+\)$' <<<"$message"; then
   echo "check-release-authorization: $tag_ref's message has no 'Authorized: <date> (Owner Task NNN)' line" >&2
   exit 1

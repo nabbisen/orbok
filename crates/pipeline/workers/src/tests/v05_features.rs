@@ -162,56 +162,65 @@ fn locate_existing_model_file() {
 }
 
 // ── RFC-015: Security ─────────────────────────────────────────────────
+//
+// Task 163 §1: named `mod security` (not just a doc-comment section) so
+// the CI step's own `cargo test -p orbok-workers security` filter, a
+// substring match against each test's full path (`tests::v05_features::
+// security::<name>`), actually reaches these, instead of matching only a
+// test whose *name* happened to contain the word "security".
+mod security {
+    use super::*;
 
-// RFC-015 §19: HTML snippets are escaped, not rendered as markup.
-#[test]
-fn html_escape_prevents_markup_injection() {
-    let raw = "<script>alert('xss')</script> & \"quoted\" 'text'";
-    let escaped = html_escape(raw);
-    assert!(!escaped.contains('<'), "< must be escaped");
-    assert!(!escaped.contains('>'), "> must be escaped");
-    assert!(!escaped.contains('<'), "< must be escaped");
-    assert!(!escaped.contains('>'), "> must be escaped");
-    // The escaped string contains &lt; but not bare <, etc.
-    assert!(escaped.contains("&lt;script&gt;"));
-    assert!(escaped.contains("&amp;"));
-    assert!(escaped.contains("&quot;"));
-}
+    // RFC-015 §19: HTML snippets are escaped, not rendered as markup.
+    #[test]
+    fn html_escape_prevents_markup_injection() {
+        let raw = "<script>alert('xss')</script> & \"quoted\" 'text'";
+        let escaped = html_escape(raw);
+        assert!(!escaped.contains('<'), "< must be escaped");
+        assert!(!escaped.contains('>'), "> must be escaped");
+        assert!(!escaped.contains('<'), "< must be escaped");
+        assert!(!escaped.contains('>'), "> must be escaped");
+        // The escaped string contains &lt; but not bare <, etc.
+        assert!(escaped.contains("&lt;script&gt;"));
+        assert!(escaped.contains("&amp;"));
+        assert!(escaped.contains("&quot;"));
+    }
 
-// RFC-015 §19: backend already enforces source allowlist.
-// This test documents the PathGuard rejection path as a security test.
-#[test]
-fn path_guard_rejects_outside_sources() {
-    use orbok_core::HiddenFilePolicy;
-    use orbok_fs::{GuardedSource, PathGuard};
-    let dir = tempfile::tempdir().unwrap();
-    let other = tempfile::tempdir().unwrap();
-    fs::write(other.path().join("secret.txt"), "x").unwrap();
-    let catalog = Catalog::open_in_memory().unwrap();
-    let src = SourceRepository::new(&catalog)
-        .insert(NewSource {
-            source_type: SourceType::Directory,
-            persistence_mode: PersistenceMode::Persistent,
-            display_name: None,
-            original_path: dir.path().to_string_lossy().into(),
-            canonical_path: std::fs::canonicalize(dir.path())
-                .unwrap()
-                .to_string_lossy()
-                .into(),
-            index_mode: IndexMode::Balanced,
-            include_patterns: vec![],
-            exclude_patterns: vec![],
-            hidden_file_policy: HiddenFilePolicy::Exclude,
-            symlink_policy: SymlinkPolicy::Ignore,
-            max_file_size_bytes: None,
-        })
-        .unwrap();
-    let guard = PathGuard::new(vec![GuardedSource::from_record(&src)]);
-    let result = guard.validate(&other.path().join("secret.txt"));
-    assert!(
-        result.is_err(),
-        "access outside source must be rejected (RFC-015 §19)"
-    );
+    // RFC-015 §19: backend already enforces source allowlist.
+    // This test documents the PathGuard rejection path as a security test.
+    #[test]
+    fn path_guard_rejects_outside_sources() {
+        use orbok_core::HiddenFilePolicy;
+        use orbok_fs::{GuardedSource, PathGuard};
+        let dir = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        fs::write(other.path().join("secret.txt"), "x").unwrap();
+        let catalog = Catalog::open_in_memory().unwrap();
+        let src = SourceRepository::new(&catalog)
+            .insert(NewSource {
+                source_type: SourceType::Directory,
+                persistence_mode: PersistenceMode::Persistent,
+                display_name: None,
+                original_path: dir.path().to_string_lossy().into(),
+                canonical_path: std::fs::canonicalize(dir.path())
+                    .unwrap()
+                    .to_string_lossy()
+                    .into(),
+                index_mode: IndexMode::Balanced,
+                include_patterns: vec![],
+                exclude_patterns: vec![],
+                hidden_file_policy: HiddenFilePolicy::Exclude,
+                symlink_policy: SymlinkPolicy::Ignore,
+                max_file_size_bytes: None,
+            })
+            .unwrap();
+        let guard = PathGuard::new(vec![GuardedSource::from_record(&src)]);
+        let result = guard.validate(&other.path().join("secret.txt"));
+        assert!(
+            result.is_err(),
+            "access outside source must be rejected (RFC-015 §19)"
+        );
+    }
 }
 
 // ── RFC-018: Crash Recovery ────────────────────────────────────────────

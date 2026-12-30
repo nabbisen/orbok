@@ -237,15 +237,6 @@ fn test_suite_covers_lifecycle_categories() {
     // All lifecycle classes representable.
 }
 
-// RFC-019 §7: security gate — all security tests must pass.
-// Documented list of security test IDs exercised elsewhere.
-#[test]
-fn security_tests_are_present_and_labelled() {
-    // This test documents the RFC-015 security coverage.
-    // The actual assertions are in v05_features::security.
-    // If v05_features compiles and passes, this gate is satisfied.
-}
-
 // RFC-019 §9 (cross-platform): data directory resolution works.
 #[test]
 fn data_dir_resolves_to_platform_path_or_env_override() {

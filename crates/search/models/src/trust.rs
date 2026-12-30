@@ -237,7 +237,10 @@ pub struct HttpClientPolicy {
     pub automatic_referer: bool,
 }
 
-/// Required construction settings for the future production HTTP client.
+/// Construction settings for the production HTTP client
+/// (`model_delivery.rs`'s `base_client_builder`, which reads this constant
+/// directly -- Task 163 §3: previously unused, only compared with itself
+/// by its own test).
 pub const PRODUCTION_HTTP_CLIENT_POLICY: HttpClientPolicy = HttpClientPolicy {
     automatic_proxy_discovery: false,
     explicit_proxy: false,
@@ -245,38 +248,6 @@ pub const PRODUCTION_HTTP_CLIENT_POLICY: HttpClientPolicy = HttpClientPolicy {
     cookie_store: false,
     automatic_referer: false,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HeaderDisposition {
-    Retain,
-    Strip,
-    Reject,
-}
-
-/// Decide which headers may cross the reviewed redirect boundary.
-pub fn redirect_header_disposition(name: &str) -> HeaderDisposition {
-    if [
-        "authorization",
-        "proxy-authorization",
-        "cookie",
-        "cookie2",
-        "referer",
-    ]
-    .iter()
-    .any(|candidate| name.eq_ignore_ascii_case(candidate))
-    {
-        return HeaderDisposition::Strip;
-    }
-
-    if ["accept", "accept-encoding", "range", "user-agent"]
-        .iter()
-        .any(|candidate| name.eq_ignore_ascii_case(candidate))
-    {
-        HeaderDisposition::Retain
-    } else {
-        HeaderDisposition::Reject
-    }
-}
 
 /// Accept only the exact, revision-qualified source URL in the trust root.
 pub fn validate_initial_url(
@@ -648,42 +619,18 @@ mod tests {
         );
     }
 
-    #[test]
-    fn redirect_headers_are_explicitly_classified() {
-        for sensitive in [
-            "Authorization",
-            "proxy-authorization",
-            "COOKIE",
-            "Cookie2",
-            "Referer",
-        ] {
-            assert_eq!(
-                redirect_header_disposition(sensitive),
-                HeaderDisposition::Strip
-            );
-        }
-        for safe in ["Accept", "Accept-Encoding", "Range", "User-Agent"] {
-            assert_eq!(redirect_header_disposition(safe), HeaderDisposition::Retain);
-        }
-        assert_eq!(
-            redirect_header_disposition("X-Document-Path"),
-            HeaderDisposition::Reject
-        );
-    }
-
-    #[test]
-    fn production_policy_forbids_all_ambient_client_state() {
-        assert_eq!(
-            PRODUCTION_HTTP_CLIENT_POLICY,
-            HttpClientPolicy {
-                automatic_proxy_discovery: false,
-                explicit_proxy: false,
-                credential_store: false,
-                cookie_store: false,
-                automatic_referer: false,
-            }
-        );
-    }
+    // Task 163 §3: `redirect_header_disposition`/`HeaderDisposition` and
+    // `production_policy_forbids_all_ambient_client_state` removed --
+    // the former was never called by `production_client` (only by this
+    // now-deleted test), and the latter only compared
+    // `PRODUCTION_HTTP_CLIENT_POLICY` with a copy of its own literal.
+    // `PRODUCTION_HTTP_CLIENT_POLICY` itself stays: `base_client_builder`
+    // (`crates/pipeline/workers/src/model_delivery.rs`) now reads it
+    // directly, and
+    // `model_delivery::tests::cross_host_redirect_drops_authorization_
+    // cookie_and_referer` proves the real client it builds against a
+    // real cross-host redirect -- the property this module's own tests
+    // could previously only assert of themselves.
 
     fn manifest_with_files(files: Vec<TrustedModelFile>) -> TrustedModelManifest {
         TrustedModelManifest {

@@ -34,10 +34,9 @@ pub use readiness::{
     check_user_supplied_model_readiness,
 };
 pub use trust::{
-    DEFAULT_TRUSTED_MODEL, HeaderDisposition, HttpClientPolicy, PRODUCTION_HTTP_CLIENT_POLICY,
-    TrustPolicyError, TrustedModelFile, TrustedModelIdentity, TrustedModelManifest,
-    TrustedTransportPolicy, redirect_header_disposition, validate_initial_url,
-    validate_redirect_url,
+    DEFAULT_TRUSTED_MODEL, HttpClientPolicy, PRODUCTION_HTTP_CLIENT_POLICY, TrustPolicyError,
+    TrustedModelFile, TrustedModelIdentity, TrustedModelManifest, TrustedTransportPolicy,
+    validate_initial_url, validate_redirect_url,
 };
 
 use serde::{Deserialize, Serialize};
