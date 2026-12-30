@@ -144,8 +144,8 @@ mutation(
 mutation(
     "github.ref_name interpolated directly into run: text",
     "github-context-injection",
-    'run: bash scripts/check-release-authorization.sh "$TAG" "origin/main"',
-    'run: bash scripts/check-release-authorization.sh "${{ github.ref_name }}" "origin/main"',
+    '          bash scripts/check-release-authorization.sh "$TAG" "origin/main"\n',
+    '          bash scripts/check-release-authorization.sh "${{ github.ref_name }}" "origin/main"\n',
 )
 
 # (n) the msstore-publish step loses TMP, so its Upload.zip lands
