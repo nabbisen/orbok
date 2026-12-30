@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   README (also the crates.io page), the user guide, the store and Flathub
   descriptions ("three text sizes": there are four) and the RFC index are
   corrected, and the defects the review found are recorded in `ROADMAP.md`.
+- The warning shown when a system or app-data folder is added as a source
+  no longer writes that folder's path to the log.
 
 ### For maintainers
 
@@ -50,6 +52,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Amendment 3).
 - A release tag now publishes the GitHub Release, the crates and the
   Store submission (RFC-068).
+- The release workflow re-fetches the pushed tag before reading its
+  authorization line: `actions/checkout` leaves a lightweight ref in its
+  place, which made the first tagged run of 0.33.0 stop before publishing
+  anything.
+- CI's security-test step fails when its filter matches no test (it had
+  matched only an empty placeholder). The model download client is built
+  from `PRODUCTION_HTTP_CLIENT_POLICY`, and a test proves a redirect to
+  another host drops `Authorization`, `Cookie` and `Referer`.
+- `orbok-models` no longer exports `redirect_header_disposition` and
+  `HeaderDisposition`, which nothing called.
+- `.claude/` is kept out of the release archive.
 
 ## [0.32.0] — 2026-12-15
 

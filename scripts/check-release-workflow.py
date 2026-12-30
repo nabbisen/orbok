@@ -245,6 +245,24 @@ def check(doc):
         if "secrets." in text:
             problems.add("store-rehearsal-isolation", "'store-rehearsal' references secrets.* somewhere")
 
+    # 16 (release run 52720964541): actions/checkout replaces a pushed
+    # annotated tag with a lightweight ref to its commit, so the step that
+    # reads the tag's authorization line must first fetch the tag object
+    # itself from origin, in the same step, before the check runs.
+    verify = jobs.get("verify") or {}
+    auth_runs = [r for r in all_run_steps(verify) if "check-release-authorization.sh" in r]
+    if not auth_runs:
+        problems.add("tag-object-refetched", "'verify' never runs check-release-authorization.sh")
+    for run in auth_runs:
+        fetch = re.search(r'git fetch\b[^\n]*--force[^\n]*refs/tags/\$\{TAG\}:refs/tags/\$\{TAG\}', run)
+        check_at = run.find("check-release-authorization.sh")
+        if fetch is None or fetch.start() > check_at:
+            problems.add(
+                "tag-object-refetched",
+                "the authorization check does not first re-fetch refs/tags/${TAG} from origin "
+                "(actions/checkout leaves a lightweight ref there)",
+            )
+
     return problems
 
 

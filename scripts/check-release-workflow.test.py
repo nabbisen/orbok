@@ -166,6 +166,23 @@ mutation(
     "  store-rehearsal:\n    name: Store scripts rehearsal (Windows)\n    runs-on: windows-latest\n    timeout-minutes: 20\n    environment: microsoft-store\n    permissions:\n      contents: read\n",
 )
 
+# (p) the tag object is no longer re-fetched before the authorization
+# check -- the state release run 52720964541 failed on.
+mutation(
+    "the authorization check reads checkout's lightweight tag",
+    "tag-object-refetched",
+    '          git fetch --no-tags --force origin "+refs/tags/${TAG}:refs/tags/${TAG}"\n',
+    "",
+)
+
+# (q) the re-fetch moved after the check -- too late to help.
+mutation(
+    "the tag re-fetch runs after the authorization check",
+    "tag-object-refetched",
+    '          git fetch --no-tags --force origin "+refs/tags/${TAG}:refs/tags/${TAG}"\n          bash scripts/check-release-authorization.sh "$TAG" "origin/main"\n',
+    '          bash scripts/check-release-authorization.sh "$TAG" "origin/main"\n          git fetch --no-tags --force origin "+refs/tags/${TAG}:refs/tags/${TAG}"\n',
+)
+
 # (j) baseline: the real, unmutated file passes.
 code, output = run(original)
 if code != 0:
