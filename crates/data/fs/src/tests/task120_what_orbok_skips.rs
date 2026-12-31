@@ -463,10 +463,16 @@ fn a_file_the_folders_own_policy_leaves_out_is_erased_not_marked_missing() {
     assert_eq!(missing_rows(&catalog), 0);
 }
 
-/// A file that is simply gone is still marked missing: only what the policy
-/// leaves out is erased.
+/// A file that is simply gone is still marked missing, not deleted -- its
+/// `files` row stays, so the folder's counts stay honest. RFC-037 §19a
+/// (HANDOFF-059 follow-up §2) ended this task's original distinction
+/// ("only what the policy leaves out is erased, never a missing file"):
+/// what a missing file's scan prepared is now erased too, the same
+/// `erased_files`/`erased_paths` counters the policy case already used.
+/// The erasure itself (chunks, keyword rows, vectors, cache) is
+/// `crates/data/fs/src/tests/scanner.rs`'s own coverage, not this file's.
 #[test]
-fn a_file_that_is_gone_is_still_marked_missing() {
+fn a_file_that_is_gone_is_marked_missing_and_its_prepared_data_is_erased() {
     let base = tempfile::tempdir().unwrap();
     let root = base.path();
     write_files(root, &["keep.md", "gone.md"]);
@@ -476,6 +482,7 @@ fn a_file_that_is_gone_is_still_marked_missing() {
     std::fs::remove_file(root.join("gone.md")).unwrap();
     let summary = scan(&catalog, &source.source_id);
     assert_eq!(summary.missing_files, 1);
-    assert_eq!(summary.erased_files, 0);
+    assert_eq!(summary.erased_files, 1);
+    assert_eq!(summary.erased_paths.len(), 1);
     assert_eq!(prepared(&catalog), ["gone.md", "keep.md"]);
 }

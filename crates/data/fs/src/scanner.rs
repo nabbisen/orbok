@@ -162,7 +162,6 @@ impl<'a> Scanner<'a> {
                     &policy,
                     &files,
                     &jobs,
-                    &chunks,
                     &path,
                     request,
                     &mut summary,
@@ -175,13 +174,20 @@ impl<'a> Scanner<'a> {
         }
 
         if !summary.canceled {
-            summary.missing_files = files.mark_missing_unseen(&source.source_id, generation)?;
-            // RFC-037 §8/§12, Task 035 §5.3: a file's own file_status
-            // flipping to missing has no effect, by itself, on whether its
-            // content still surfaces in search -- see
-            // `ChunkRepository::deactivate_for_missing_files`'s own doc
-            // comment for why.
-            chunks.deactivate_for_missing_files(&source.source_id)?;
+            let newly_missing = files.mark_missing_unseen(&source.source_id, generation)?;
+            summary.missing_files = newly_missing.len() as u64;
+            // RFC-037 §19a (HANDOFF-059 follow-up §2): erase everything
+            // prepared from these files in the same pass -- see
+            // `ChunkRepository::erase_for_missing_files`'s own doc comment
+            // for why (a file's own `file_status` flipping to `missing` has
+            // no effect, by itself, on whether its content still surfaces in
+            // search). The extraction cache is outside the catalog and
+            // addressed by path, so the caller (`scheduler_host.rs`'s
+            // `run_scan`) evicts it from `summary.erased_paths`, the same
+            // field Task 120's folder-policy erasure already feeds.
+            chunks.erase_for_missing_files(&source.source_id)?;
+            summary.erased_files += newly_missing.len() as u64;
+            summary.erased_paths.extend(newly_missing);
             sources.touch_scanned(&source.source_id)?;
         }
         summary.duration_ms = started.elapsed().as_millis() as u64;
@@ -227,7 +233,6 @@ impl<'a> Scanner<'a> {
         policy: &CompiledPolicy,
         files: &FileRepository<'_>,
         jobs: &IndexJobRepository<'_>,
-        chunks: &ChunkRepository<'_>,
         path: &Path,
         request: &ScanRequest,
         summary: &mut ScanSummary,
@@ -314,16 +319,14 @@ impl<'a> Scanner<'a> {
                 }
             }
             Some(record) => {
-                // RFC-004 §11: a missing file that reappears with the
-                // same content returns to its previous state (Indexed if
-                // it ever was, otherwise Discovered).
-                let restored_status = (record.file_status == FileStatus::Missing).then(|| {
-                    if record.last_indexed_at.is_some() {
-                        FileStatus::Indexed
-                    } else {
-                        FileStatus::Discovered
-                    }
-                });
+                // RFC-037 §19a (HANDOFF-059 follow-up §2, criterion 3): a
+                // missing file that reappears is prepared again from
+                // scratch, like a new one -- its chunks, keyword rows,
+                // vectors and cached extraction were erased the moment the
+                // scan confirmed it gone (`ChunkRepository::erase_for_missing_files`),
+                // so there is nothing left to restore into, even if the
+                // content is byte-identical to what was there before.
+                let was_missing = record.file_status == FileStatus::Missing;
                 // Fast check (RFC-004 §9.1). `modified_at` strings are
                 // RFC 3339 with nanosecond precision where the
                 // filesystem provides it — same-second overwrites with
@@ -333,32 +336,50 @@ impl<'a> Scanner<'a> {
                 let metadata_unchanged = record.file_size_bytes == observed.file_size_bytes
                     && record.modified_at == observed.modified_at;
                 if metadata_unchanged && !request.force_hash {
-                    match restored_status {
-                        Some(status) => {
-                            files.update_observed(&record.file_id, &observed, status)?;
-                            if status == FileStatus::Indexed {
-                                chunks.reactivate_last_stale_generation(&record.file_id)?;
-                            }
+                    if was_missing {
+                        files.update_observed(
+                            &record.file_id,
+                            &observed,
+                            FileStatus::Discovered,
+                        )?;
+                        summary.new_files += 1;
+                        if request.enqueue_index_jobs {
+                            jobs.enqueue(
+                                JobType::Extract,
+                                Some(&source.source_id),
+                                Some(&record.file_id),
+                            )?;
+                            summary.queued_index_jobs += 1;
                         }
-                        None => files.touch_seen(&record.file_id)?,
+                    } else {
+                        files.touch_seen(&record.file_id)?;
+                        summary.unchanged_files += 1;
                     }
-                    summary.unchanged_files += 1;
                     return Ok(());
                 }
                 // Metadata changed (or forced): confirm with hash.
                 let mut observed = observed;
                 let new_hash = sha256_file(path)?;
                 if record.content_hash.as_deref() == Some(new_hash.as_str()) {
-                    match restored_status {
-                        Some(status) => {
-                            files.update_observed(&record.file_id, &observed, status)?;
-                            if status == FileStatus::Indexed {
-                                chunks.reactivate_last_stale_generation(&record.file_id)?;
-                            }
+                    if was_missing {
+                        files.update_observed(
+                            &record.file_id,
+                            &observed,
+                            FileStatus::Discovered,
+                        )?;
+                        summary.new_files += 1;
+                        if request.enqueue_index_jobs {
+                            jobs.enqueue(
+                                JobType::Extract,
+                                Some(&source.source_id),
+                                Some(&record.file_id),
+                            )?;
+                            summary.queued_index_jobs += 1;
                         }
-                        None => files.touch_seen(&record.file_id)?,
+                    } else {
+                        files.touch_seen(&record.file_id)?;
+                        summary.unchanged_files += 1;
                     }
-                    summary.unchanged_files += 1;
                     return Ok(());
                 }
                 observed.content_hash = Some(new_hash);

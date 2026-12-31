@@ -63,7 +63,7 @@ fn a_pipeline_status_write_does_not_count_as_seen() {
     // The scan ends without having seen the file (it is gone from the disk).
     let missing = files.mark_missing_unseen(&source_id, generation).unwrap();
 
-    assert_eq!(missing, 1);
+    assert_eq!(missing, vec!["/d/a.pdf".to_string()]);
     assert_eq!(status(&catalog, &file_id), FileStatus::Missing);
 }
 
@@ -81,9 +81,11 @@ fn the_scanners_status_only_write_counts_as_seen() {
         .set_status_seen(&file_id, FileStatus::PermissionDenied)
         .unwrap();
 
-    assert_eq!(
-        files.mark_missing_unseen(&source_id, generation).unwrap(),
-        0
+    assert!(
+        files
+            .mark_missing_unseen(&source_id, generation)
+            .unwrap()
+            .is_empty()
     );
     assert_eq!(status(&catalog, &file_id), FileStatus::PermissionDenied);
 }

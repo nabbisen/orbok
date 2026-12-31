@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tab now moves between the controls on the model-setup screens again.
   In 0.33.0 it did nothing there, so a keyboard user had only Enter and
   Escape on those screens.
+- Removing a folder now also removes the text orbok extracted from its
+  files.
+- A file you delete is removed from orbok's search data the next time
+  its folder is checked.
 
 ### For maintainers
 

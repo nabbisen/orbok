@@ -1658,7 +1658,12 @@ async fn removing_a_source_mid_flight_does_not_crash_or_wedge_the_loop() {
     )
     .await;
 
-    bootstrap::remove_source(&ui_catalog, doomed_card.source_id.as_str()).unwrap();
+    bootstrap::remove_source(
+        &ui_catalog,
+        &bootstrap::cache_service(&context).unwrap(),
+        doomed_card.source_id.as_str(),
+    )
+    .unwrap();
 
     // Prove the loop is still alive and functioning: a second, unrelated
     // source added afterward is indexed normally. Robust to how far the
@@ -3676,6 +3681,130 @@ async fn narrowing_erases_everything_prepared_below_the_top_level() {
         0
     );
     assert_eq!(count_where(&catalog, "SELECT COUNT(*) FROM files"), 1);
+}
+
+/// RFC-037 §19a (HANDOFF-059 follow-up §2), criterion 11: with a reachable
+/// folder prepared and one file holding a distinctive term, deleting that
+/// file from disk and scanning the folder leaves no chunk, no `chunk_fts`
+/// row, no `chunk_fts_trigram` row and no vector for it, and no
+/// extracted-text cache entry; a search for the term returns nothing; and
+/// putting the file back and scanning again finds it. Unlike narrowing
+/// (above), the `files` row itself stays, as `missing` -- a sibling file
+/// is untouched throughout, and the RFC-059 erasure invariant holds
+/// afterward (the same `keyword_index_counts().violation()` check the
+/// invariant's own test widens to this as a sixth operation).
+#[tokio::test]
+async fn a_missing_file_s_prepared_data_is_erased_and_restored_from_scratch() {
+    let temp = tempfile::tempdir().unwrap();
+    let context = test_context(temp.path());
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+    let docs = temp.path().canonicalize().unwrap().join("docs");
+    write_doc(&docs, "a.md");
+    write_doc(&docs, "b.md");
+    let (f, _) = bootstrap::add_source_expect_added(&catalog, &docs.to_string_lossy()).unwrap();
+    bootstrap::scan_and_index_source(&catalog, &f.source_id).unwrap();
+    let model_id = register_mock_model(&catalog, "mock");
+    run_host_until(&context, &model_id, "both files prepared", || {
+        indexed_count(&catalog) == 2
+            && chunks_without_embedding(&catalog, &model_id) == 0
+            && nothing_unfinished(&catalog)
+    })
+    .await;
+    let a = native_path(&docs, "a.md");
+    assert_eq!(cached_extractions(&context, &catalog, &a), 1, "baseline");
+    assert_eq!(found_paths(&catalog, "aword", None), ["a.md"], "baseline");
+
+    std::fs::remove_file(&a).unwrap();
+    bootstrap::check_and_refresh_source(&catalog, &f.source_id).unwrap();
+    run_host_until(&context, &model_id, "a.md erased, missing, b.md untouched", || {
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM files WHERE display_path = 'a.md' AND file_status = 'missing'",
+        ) == 1
+            && nothing_unfinished(&catalog)
+    })
+    .await;
+
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM files WHERE display_path = 'a.md'"
+        ),
+        1,
+        "the file's own row stays, as missing -- not deleted"
+    );
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunks c JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%a.md'"
+        ),
+        0,
+        "no chunk"
+    );
+    assert_eq!(
+        count_where(&catalog, "SELECT COUNT(*) FROM chunks"),
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunks c JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%b.md'"
+        ),
+        "only b.md's chunks are left"
+    );
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM embeddings e LEFT JOIN chunks c ON c.chunk_id = e.chunk_id \
+             WHERE c.chunk_id IS NULL"
+        ),
+        0,
+        "no embedding without its chunk (a.md's own vectors went with its chunks)"
+    );
+    let counts = orbok_db::repo::ChunkRepository::new(&catalog)
+        .keyword_index_counts()
+        .unwrap();
+    assert_eq!(counts.violation(), None, "the erasure invariant holds");
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunk_fts WHERE chunk_fts MATCH 'aword'"
+        ),
+        0,
+        "no chunk_fts row matches its distinctive term, queried directly"
+    );
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunk_fts_trigram WHERE chunk_fts_trigram MATCH 'aword'"
+        ),
+        0,
+        "no chunk_fts_trigram row matches its distinctive term, queried directly"
+    );
+    assert_eq!(
+        cached_extractions(&context, &catalog, &a),
+        0,
+        "no extracted-text cache entry"
+    );
+    assert!(
+        found_paths(&catalog, "aword", None).is_empty(),
+        "a search for its distinctive term returns nothing"
+    );
+    assert_eq!(
+        found_paths(&catalog, "orbokfound", None),
+        ["b.md"],
+        "b.md, untouched, is still findable"
+    );
+
+    // Put it back: prepared again from scratch, like a new one.
+    write_doc(&docs, "a.md");
+    bootstrap::check_and_refresh_source(&catalog, &f.source_id).unwrap();
+    run_host_until(&context, &model_id, "a.md prepared again", || {
+        indexed_count(&catalog) == 2
+            && chunks_without_embedding(&catalog, &model_id) == 0
+            && nothing_unfinished(&catalog)
+    })
+    .await;
+
+    assert_eq!(found_paths(&catalog, "aword", None), ["a.md"]);
+    assert_eq!(cached_extractions(&context, &catalog, &a), 1);
 }
 
 // ── Task 120: what orbok skips is precise ───────────────────────────────

@@ -142,8 +142,8 @@ fn file_status_transitions_and_missing_marking() {
     let cutoff = SourceRepository::new(&catalog)
         .begin_scan(&src.source_id)
         .unwrap();
-    let n = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
-    assert_eq!(n, 1);
+    let paths = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
+    assert_eq!(paths, vec!["/docs/a.md".to_string()]);
     let got = files
         .get_by_path(&src.source_id, "/docs/a.md")
         .unwrap()
@@ -151,8 +151,8 @@ fn file_status_transitions_and_missing_marking() {
     assert_eq!(got.file_status, FileStatus::Missing);
 
     // Idempotent: already-missing files are not re-marked.
-    let n = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
-    assert_eq!(n, 0);
+    let paths = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
+    assert!(paths.is_empty());
 }
 
 // RFC-001 §13 test 1/2: safe cleanup preserves sources, removes caches.

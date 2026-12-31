@@ -1,7 +1,8 @@
-//! RFC-059 §6: the erasure invariant, both FTS tables, all five operations
+//! RFC-059 §6: the erasure invariant, both FTS tables, all six operations
 //! that can drop a `keyword_index_records` row (a re-index, a direct
-//! keyword-engine delete, `remove_replaced_stale_indexes`, Reset, and
-//! Remove folder).
+//! keyword-engine delete, `remove_replaced_stale_indexes`, Reset, Remove
+//! folder, and a file deleted on disk then scanned -- RFC-037 §19a /
+//! HANDOFF-059 follow-up §2, criterion 11).
 //!
 //! ```text
 //! count(chunk_fts) == count(keyword_index_records)
@@ -23,7 +24,9 @@
 use crate::{Fts5KeywordEngine, KeywordSearchEngine};
 use orbok_core::{ChunkId, CleanupAction, CleanupPlan, ExtractionId, FileId, SourceId};
 use orbok_db::Catalog;
-use orbok_db::repo::{ChunkRepository, ChunkSpec, CleanupExecutor, SourceRepository};
+use orbok_db::repo::{
+    ChunkRepository, ChunkSpec, CleanupExecutor, FileRepository, SourceRepository,
+};
 use rusqlite::params;
 
 /// Idempotent: safe to call more than once for the same `file_id` (a
@@ -116,7 +119,7 @@ fn assert_erasure_invariant(catalog: &Catalog, after: &str) {
 }
 
 #[test]
-fn erasure_invariant_holds_after_all_five_operations() {
+fn erasure_invariant_holds_after_all_six_operations() {
     let catalog = Catalog::open_in_memory().unwrap();
 
     // ── Operation 1: a re-index (insert_bundle called twice for the same
@@ -343,6 +346,95 @@ fn erasure_invariant_holds_after_all_five_operations() {
         "Remove folder must also leave chunk_fts empty -- both FTS tables, \
          per criterion 8"
     );
+
+    // ── Operation 6: a file deleted on disk, then scanned
+    //    (`ChunkRepository::erase_for_missing_files`, RFC-037 §19a /
+    //    HANDOFF-059 follow-up §2, criterion 11 -- the fifth erasure site:
+    //    `keyword_index_records.chunk_id` is `ON DELETE CASCADE`, so a
+    //    chunk delete that ran before the FTS rows were addressed would
+    //    strand them exactly as the other five sites did before their own
+    //    fixes. Remove folder (Operation 5) deleted `sources` row `s1`
+    //    too, so this seeds a fresh source/file again, as that operation
+    //    did after Reset. No real filesystem walk: `mark_missing_unseen`
+    //    and `erase_for_missing_files` are the exact two calls
+    //    `Scanner::scan` makes, called directly at the catalog level, the
+    //    same way every other operation above drives its own fix. ───────
+    let (missing_file_id, missing_extraction) = seed_source_and_file(&catalog, "missing-doc");
+    ChunkRepository::new(&catalog)
+        .insert_bundle(
+            &missing_file_id,
+            &missing_extraction,
+            &[spec("消えたファイルに含まれる語句")],
+        )
+        .unwrap();
+    assert_erasure_invariant(&catalog, "seeding the file that will go missing");
+
+    let missing_term = "消えたファイルに含まれる語句";
+    let missing_matches_before: i64 = catalog
+        .lock()
+        .query_row(
+            "SELECT COUNT(*) FROM chunk_fts_trigram WHERE chunk_fts_trigram MATCH ?1",
+            params![missing_term],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(
+        missing_matches_before > 0,
+        "the seeded file's term must be findable in the trigram index before \
+         it goes missing, or this test proves nothing"
+    );
+
+    let source_id = SourceId::from_string("s1".to_string());
+    let generation = SourceRepository::new(&catalog)
+        .begin_scan(&source_id)
+        .unwrap();
+    let newly_missing = FileRepository::new(&catalog)
+        .mark_missing_unseen(&source_id, generation)
+        .unwrap();
+    assert_eq!(
+        newly_missing.len(),
+        1,
+        "control: the seeded file must be the one this scan did not see"
+    );
+    ChunkRepository::new(&catalog)
+        .erase_for_missing_files(&source_id)
+        .unwrap();
+    assert_erasure_invariant(&catalog, "a file deleted on disk, then scanned");
+
+    let missing_matches_after: i64 = catalog
+        .lock()
+        .query_row(
+            "SELECT COUNT(*) FROM chunk_fts_trigram WHERE chunk_fts_trigram MATCH ?1",
+            params![missing_term],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        missing_matches_after, 0,
+        "a missing file's term must leave no trigram match, queried against \
+         chunk_fts_trigram directly"
+    );
+    let chunks_after: i64 = catalog
+        .lock()
+        .query_row(
+            "SELECT COUNT(*) FROM chunks WHERE file_id = ?1",
+            params![missing_file_id.as_str()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(chunks_after, 0, "its chunk must be gone too");
+    let file_status: String = catalog
+        .lock()
+        .query_row(
+            "SELECT file_status FROM files WHERE file_id = ?1",
+            params![missing_file_id.as_str()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        file_status, "missing",
+        "the file's own row stays, as missing -- not deleted"
+    );
 }
 
 /// Isolated coverage for `remove_replaced_stale_indexes`'s own FTS-pre-delete
@@ -437,7 +529,7 @@ fn remove_replaced_stale_indexes_deletes_fts_rows_before_the_cascade() {
     // non-zero byte reclaim rather than only a row count -- this is the
     // scenario the criterion's "reports a byte reclaim greater than
     // zero" describes, since a normal re-index (see
-    // `erasure_invariant_holds_after_all_four_operations`'s own comment
+    // `erasure_invariant_holds_after_all_six_operations`'s own comment
     // on its Operation 3) usually leaves this function nothing to find.
     assert_eq!(
         outcome.bytes_reclaimed, 512,

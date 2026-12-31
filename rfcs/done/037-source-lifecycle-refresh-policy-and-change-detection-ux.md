@@ -7,7 +7,7 @@
 **Status:** Implemented (0.25.0)
 **Target milestone:** Source management / refresh stability  
 **Date:** 2026-06-18  
-**Amended:** 2026-09-03 (Amendment 1, §19), 2026-12-30 (Amendment 2, §19a: a file that is gone — criterion 11 is open until HANDOFF-059 follow-up lands)  
+**Amended:** 2026-09-03 (Amendment 1, §19), 2026-12-30 (Amendment 2, §19a: a file that is gone — criterion 11 closed by the HANDOFF-059 follow-up: `ChunkRepository::erase_for_missing_files`, called from `Scanner::scan` right after `FileRepository::mark_missing_unseen`)  
 
 **Closed 2026-09-03.** Wired by dev-team Task 035, verified in Review 200; closure record at
 [`../closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md`](../closures/037-source-lifecycle-refresh-policy-and-change-detection-ux.md)
@@ -669,8 +669,19 @@ This RFC is accepted when:
 9. Live watcher is not required for initial stability.
 10. User-facing labels avoid technical terms.
 11. *(Added by Amendment 2, §19a.)* A file a scan of a reachable folder
-    confirms gone leaves nothing derived from its content behind. **Open**
-    until HANDOFF-059 follow-up lands.
+    confirms gone leaves nothing derived from its content behind. **Met**
+    by the HANDOFF-059 follow-up: `ChunkRepository::erase_for_missing_files`
+    erases the chunks, both keyword indexes' rows and the vectors in the
+    same pass `Scanner::scan` marks the file missing, and `summary.erased_paths`
+    carries the paths to `scheduler_host.rs`'s existing cache eviction, so
+    the extracted text goes too. Evidence: `crates/search/engine/src/tests/rfc059_erasure_invariant.rs`'s
+    `erasure_invariant_holds_after_all_six_operations` (operation 6) and
+    `crates/app/src/scheduler_host/tests.rs`'s
+    `a_missing_file_s_prepared_data_is_erased_and_restored_from_scratch`
+    (criterion 11's own scenario, end to end, with the term queried out of
+    `chunk_fts`/`chunk_fts_trigram` directly) and
+    `a_folder_that_cannot_be_reached_marks_nothing_missing` (the
+    unreachable-folder half).
 
 ---
 

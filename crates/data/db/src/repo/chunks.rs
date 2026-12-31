@@ -471,71 +471,42 @@ impl<'a> ChunkRepository<'a> {
         })
     }
 
-    /// RFC-037 §8/§12, Task 035 §5.3: cascade a source's just-marked-missing
-    /// files to their chunks. `Scanner::scan` calls this right after
-    /// `FileRepository::mark_missing_unseen` in the same scan.
+    /// RFC-037 §19a (HANDOFF-059 follow-up §2): erase everything prepared
+    /// from a source's just-marked-missing files -- their chunks, both
+    /// keyword indexes' rows (`chunk_fts`, `chunk_fts_trigram`) and their
+    /// vectors (`embeddings`, `ON DELETE CASCADE` from `chunks`) -- in the
+    /// same pass. `Scanner::scan` calls this right after
+    /// `FileRepository::mark_missing_unseen` in the same scan. The `files`
+    /// row itself is untouched: it stays `missing`, so the folder's counts
+    /// stay honest and "File not found" still shows for it.
     ///
-    /// Both `fts5.rs`'s keyword search and `vector.rs`'s exact scan
-    /// (via `EmbeddingRepository::list_active_for_scan`) gate solely on
-    /// `chunk_status = 'active'` — neither joins back to `files` at all —
-    /// so a file's own `file_status` flipping to `missing` had no effect on
-    /// whether its content kept surfacing in search. Marked `stale` rather
-    /// than `deleted`: unlike a genuinely superseded extraction, a missing
-    /// file can return with byte-identical content (RFC-004 §11), and
-    /// [`ChunkRepository::reactivate_last_stale_generation`] needs the
-    /// chunks intact to restore. `remove_replaced_stale_indexes`
-    /// (`cleanup.rs`) only purges `stale`/`deleted` chunks for a file that
-    /// still has an *active* replacement, so a fully-missing file's chunks
-    /// (now entirely non-active) are left alone by that cleanup until
-    /// reactivated or genuinely superseded by a fresh extraction.
+    /// Before this (Amendment 1 of this RFC), a missing file's chunks were
+    /// only marked `stale`, kept for a possible return with byte-identical
+    /// content. Amendment 2 gives that up (`reactivate_last_stale_generation`
+    /// is gone with it): a file that reappears is prepared again from
+    /// scratch, like a new one -- the only cost of erasing at once rather
+    /// than after a delay, and never data the person cannot get back, since
+    /// everything erased here is derived from their own file.
     ///
     /// Idempotent and safe to call every scan regardless of what's newly
-    /// missing this pass: already-`stale`/`deleted` chunks don't match
-    /// `chunk_status = 'active'` again, so re-running it for a file that
-    /// was already missing touches zero rows.
-    pub fn deactivate_for_missing_files(&self, source_id: &SourceId) -> OrbokResult<u64> {
-        let conn = self.catalog.lock();
-        let n = conn
+    /// missing this pass: an already-missing file's chunks are already gone,
+    /// so re-running this for it touches zero rows (the same shape this
+    /// function had before, when it set `stale` instead of erasing).
+    pub fn erase_for_missing_files(&self, source_id: &SourceId) -> OrbokResult<u64> {
+        let mut conn = self.catalog.lock();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(db_err)?;
+        let chunks_sql = "SELECT c.chunk_id FROM chunks c JOIN files f ON f.file_id = c.file_id \
+             WHERE f.source_id = ?1 AND f.file_status = 'missing'";
+        crate::repo::sources::delete_fts_for_chunks(&tx, chunks_sql, params![source_id.as_str()])?;
+        let n = tx
             .execute(
-                "UPDATE chunks SET chunk_status = 'stale', updated_at = ?2 \
-                 WHERE chunk_status = 'active' AND file_id IN \
-                 (SELECT file_id FROM files WHERE source_id = ?1 AND file_status = 'missing')",
-                params![source_id.as_str(), now_iso8601()],
+                &format!("DELETE FROM chunks WHERE chunk_id IN ({chunks_sql})"),
+                params![source_id.as_str()],
             )
             .map_err(db_err)?;
-        Ok(n as u64)
-    }
-
-    /// RFC-004 §11, Task 035 §5.3's counterpart: a file that went missing
-    /// and reappeared with byte-identical content (`Scanner::process_file`'s
-    /// `restored_status` path) gets no new extraction, so there is no new
-    /// chunk generation to make active — the chunks
-    /// [`ChunkRepository::deactivate_for_missing_files`] set `stale` are
-    /// still exactly right and just need reactivating.
-    ///
-    /// Reactivates only the newest `extraction_id` among this file's `stale`
-    /// chunks (not every stale chunk the file has ever had) — `chunks.rs`'s
-    /// insert path guarantees at most one `extraction_id` is `active` for a
-    /// file at a time, and that one is the newest generation inserted, so it
-    /// is the one `deactivate_for_missing_files` made stale when the file went
-    /// missing — never an older, genuinely superseded generation.
-    ///
-    /// "Newest" is **insertion order** (`rowid`), not `updated_at` (Task 116):
-    /// which generation came last is an event, and two `updated_at` readings
-    /// can compare the wrong way.
-    pub fn reactivate_last_stale_generation(&self, file_id: &FileId) -> OrbokResult<u64> {
-        let conn = self.catalog.lock();
-        let n = conn
-            .execute(
-                "UPDATE chunks SET chunk_status = 'active', updated_at = ?2 \
-                 WHERE chunk_status = 'stale' AND file_id = ?1 AND extraction_id = ( \
-                     SELECT extraction_id FROM chunks \
-                     WHERE file_id = ?1 AND chunk_status = 'stale' \
-                     ORDER BY rowid DESC LIMIT 1 \
-                 )",
-                params![file_id.as_str(), now_iso8601()],
-            )
-            .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
         Ok(n as u64)
     }
 

@@ -396,12 +396,15 @@ async fn manual_refresh_picks_up_a_file_added_while_running() {
 /// flips `files.file_status` to `missing` but nothing cascaded that to the
 /// file's chunks, so `chunk_status` stayed `active` and both the keyword
 /// and vector search queries (which gate only on `chunk_status = 'active'`,
-/// never on the owning file's status) kept returning it. Fixed by
-/// `ChunkRepository::deactivate_for_missing_files`, called from
-/// `Scanner::scan` right after `mark_missing_unseen` -- see that function's
-/// own doc comment for why chunks are marked `stale` rather than `deleted`
-/// (recoverable if the file reappears unchanged) and its `reactivate_last_stale_generation`
-/// counterpart for the return path.
+/// never on the owning file's status) kept returning it. Fixed by what is
+/// now `ChunkRepository::erase_for_missing_files`, called from
+/// `Scanner::scan` right after `mark_missing_unseen` -- its own doc comment
+/// has the history (it used to mark chunks `stale`, not erase them;
+/// RFC-037 §19a changed that). The deeper proof that nothing derived from
+/// a missing file's content survives (chunks, both keyword indexes, vectors,
+/// extraction cache) is `scheduler_host::tests::a_missing_file_s_prepared_data_is_erased_and_restored_from_scratch`'s,
+/// with a mock embedding model to cover vectors too; this test's own scope
+/// stays the search-result and catalog-row checks below.
 #[tokio::test]
 async fn deleting_a_file_marks_it_missing_and_removes_it_from_search_results() {
     let temp = tempfile::tempdir().unwrap();
@@ -477,6 +480,80 @@ async fn deleting_a_file_marks_it_missing_and_removes_it_from_search_results() {
     assert_eq!(
         file_count, 1,
         "refresh must not delete the file's catalog row, only mark it missing"
+    );
+}
+
+/// RFC-037 §19a point 2 / criterion 11's second sentence: a folder that
+/// cannot be reached at all (the registered root itself is gone -- a
+/// disconnected drive, in miniature) marks no file missing and erases
+/// nothing. `check_and_refresh_source`'s own `check_source_path` gate
+/// (`crates/app/src/bootstrap/sources.rs`) is what guarantees this: for
+/// `SourceState::FolderNotFound` it only flips the *source's* status and
+/// returns, never calling `scan_and_index_source`/`Scanner::scan` at all --
+/// so the missing-file erasure this handoff added has no path to run on an
+/// unreachable root's already-prepared files.
+#[tokio::test]
+async fn a_folder_that_cannot_be_reached_marks_nothing_missing() {
+    let temp = tempfile::tempdir().unwrap();
+    let context = test_context(temp.path());
+    let source_dir = temp.path().join("source");
+    write_markdown(
+        &source_dir.join("kept.md"),
+        "# Kept\n\nunreachablemarker content.\n",
+    );
+
+    let source_id = {
+        let catalog = bootstrap::open_catalog(&context).unwrap();
+        let (card, _) =
+            bootstrap::add_source_expect_added(&catalog, &source_dir.to_string_lossy()).unwrap();
+        bootstrap::scan_and_index_source(&catalog, &card.source_id).unwrap();
+        card.source_id
+    };
+    drain_scheduler_until_idle(&context, Duration::from_secs(20)).await;
+
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+    let (status_before, count_before): (String, i64) = catalog
+        .lock()
+        .query_row(
+            "SELECT file_status, COUNT(*) FROM files WHERE display_path LIKE '%kept.md'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(status_before, "indexed", "control: prepared before removal");
+    assert_eq!(count_before, 1);
+
+    // The whole registered folder disappears -- not one file in it.
+    std::fs::remove_dir_all(&source_dir).unwrap();
+
+    bootstrap::check_and_refresh_source(&catalog, &source_id).unwrap();
+    drain_scheduler_until_idle(&context, Duration::from_secs(20)).await;
+
+    let (status_after, count_after): (String, i64) = catalog
+        .lock()
+        .query_row(
+            "SELECT file_status, COUNT(*) FROM files WHERE display_path LIKE '%kept.md'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        status_after, "indexed",
+        "an unreachable folder's own check must not mark its files missing"
+    );
+    assert_eq!(count_after, 1);
+
+    let source_status: String = catalog
+        .lock()
+        .query_row(
+            "SELECT status FROM sources WHERE source_id = ?1",
+            [source_id.as_str()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        source_status, "missing",
+        "the folder itself is recorded as not found"
     );
 }
 
@@ -3520,4 +3597,68 @@ async fn an_old_profile_s_stuck_file_ends_failed_after_one_more_startup() {
     drain_scheduler_until_idle(&context, Duration::from_secs(60)).await;
     let catalog = bootstrap::open_catalog(&context).unwrap();
     assert_eq!(task103_status(&catalog, "old.pdf"), "failed");
+}
+
+/// HANDOFF-059 follow-up §1 / §4 test 1: a folder's extracted text, cached
+/// under `ExtractSegments`, does not survive Remove folder -- through the
+/// real `source_removal::remove` path the Folders view calls, not
+/// `SourceRepository::delete_with_all_data` alone. Before this fix, Remove
+/// folder erased the catalog but left the cache entry behind, contradicting
+/// its own confirmation ("orbok removes what it prepared to search this
+/// folder").
+#[tokio::test]
+async fn removing_a_folder_through_the_app_empties_its_extraction_cache_too() {
+    let temp = tempfile::tempdir().unwrap();
+    let context = test_context(temp.path());
+    let source_dir = temp.path().join("source");
+    std::fs::create_dir_all(&source_dir).unwrap();
+    let pdf = source_dir.join("doc.pdf");
+    write_pdf_with_text(&pdf, "handoff-059 extracted text");
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+    let (card, _) =
+        bootstrap::add_source_expect_added(&catalog, &source_dir.to_string_lossy()).unwrap();
+    bootstrap::scan_and_index_source(&catalog, &card.source_id).unwrap();
+    drop(catalog);
+    drain_scheduler_until_idle(&context, Duration::from_secs(60)).await;
+
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+    let canonical_pdf = pdf.canonicalize().unwrap();
+    let extraction_status = |catalog: &orbok_db::Catalog| {
+        let cache = bootstrap::cache_service(&context).unwrap();
+        let engine = cache
+            .engine::<Vec<u8>>(
+                catalog,
+                &orbok_cache::OrbokCacheNamespace::ExtractSegments,
+                orbok_cache::OrbokCacheNamespace::ExtractSegments.default_engine_options(),
+            )
+            .unwrap();
+        engine.check_status(&canonical_pdf).unwrap()
+    };
+    assert_ne!(
+        extraction_status(&catalog),
+        localcache::CacheStatus::Missing,
+        "control: the PDF's text must actually be cached before removal, \
+         or this test proves nothing"
+    );
+
+    let mut state = orbok_ui::AppState::default();
+    state.update(&orbok_ui::state::Message::Switch(
+        orbok_ui::state::ViewId::Sources,
+    ));
+    state.update(&orbok_ui::state::Message::SourcesLoaded(
+        bootstrap::get_sources(&catalog).unwrap(),
+    ));
+    crate::source_removal::remove(
+        &catalog,
+        bootstrap::cache_service(&context),
+        &mut state,
+        &card.source_id,
+    );
+    assert_eq!(state.notice, None, "the removal must succeed, not just run");
+
+    assert_eq!(
+        extraction_status(&catalog),
+        localcache::CacheStatus::Missing,
+        "the removed folder's extracted text must be gone from the cache too"
+    );
 }

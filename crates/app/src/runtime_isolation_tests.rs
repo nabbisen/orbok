@@ -466,7 +466,7 @@ fn exercise_later_profile_operations_with<P: orbok::runtime_context::RuntimePath
     )?;
     bootstrap::clean_snippets(&catalog, &cache)?;
     bootstrap::clean_search_cache(&catalog, &cache)?;
-    bootstrap::remove_source(&catalog, &source.source_id)?;
+    bootstrap::remove_source(&catalog, &cache, &source.source_id)?;
     bootstrap::reset_catalog(&catalog, &cache)?;
     Ok(())
 }

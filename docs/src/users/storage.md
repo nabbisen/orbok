@@ -48,18 +48,19 @@ Safe cleanup **never** deletes your source files or source registrations.
 
 ## When a folder or a file is gone
 
-- **Remove from orbok** (on **Folders**) removes the folder and what orbok
-  prepared for search from it. One part stays for now: the folder's
-  **extracted text**, until you choose **Clear extracted text** or the
-  20,000-entry limit removes it (after 90 days it is no longer used). This
-  is a known defect, being fixed.
-- **A file you delete** stops appearing in results the next time orbok
-  checks its folder, but what orbok prepared from it stays until **Reset
-  saved app data...** or removing the folder. This is also being fixed:
-  orbok will remove it when it finds the file gone.
-
-Both are listed under Open Work in
-[`ROADMAP.md`](https://github.com/nabbisen/orbok/blob/main/ROADMAP.md).
+- **Remove from orbok** (on **Folders**) removes the folder, what orbok
+  prepared for search from it, and its **extracted text** — nothing of it
+  is left in the cache.
+- **A file you delete** stops appearing in results, and what orbok
+  prepared from it (its extracted text included) is removed, the next
+  time orbok checks its folder. Its row stays listed as **File not
+  found** until you choose **Remove from orbok** or the file returns — if
+  it does, orbok reads and prepares it again from scratch, as it would a
+  new file.
+- **A folder orbok cannot reach** (a disconnected drive, for instance)
+  checks as **Folder not found** instead: nothing of what it already
+  prepared is touched, missing or otherwise, until the folder is
+  reachable again.
 
 ## Reset saved app data
 

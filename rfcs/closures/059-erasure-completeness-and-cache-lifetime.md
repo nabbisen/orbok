@@ -387,10 +387,13 @@ measurement, not by a real large corpus.
 ## Follow-up work (not part of this closure)
 
 - **A retention policy for a file that goes missing and never returns**
-  (RFC-059 Amendment 1 §2a.1, Amendment 2 §2b). Its stale chunks and intact
-  FTS rows stay on disk indefinitely (search is gated on `chunk_status`, so
-  nothing surfaces, but nothing reclaims the space either). Routed to an
-  RFC-037 amendment as a retention rule.
+  (RFC-059 Amendment 1 §2a.1, Amendment 2 §2b). Routed to an RFC-037
+  amendment as a retention rule: RFC-037 §19a (Amendment 2, 2026-12-30),
+  closed by the HANDOFF-059 follow-up. The rule it landed on erases rather
+  than retains -- a missing file's chunks, both keyword indexes' rows and
+  its vectors are erased the moment the scan confirms it gone, not kept
+  `stale` on the chance it returns unchanged; the `files` row itself stays,
+  as `missing`.
 - **The upstream `localcache` request** (RFC-059 §7 option (C)) has two
   concrete asks -- `clear_namespace()` and a public maintenance-time LRU
   trim -- both composed from the public API in this closure

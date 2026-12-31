@@ -312,24 +312,45 @@ impl<'a> FileRepository<'a> {
 
     /// RFC-004 §11: mark files of `source_id` that the scan numbered
     /// `generation` did not see as Missing -- never Deleted (drives may be
-    /// disconnected). Returns the number of newly missing files.
+    /// disconnected). Returns the newly missing files' canonical paths
+    /// (RFC-037 §19a, HANDOFF-059 follow-up §2: the caller erases what was
+    /// prepared from them, including their extraction-cache entries, which
+    /// are outside the catalog and addressed by path).
     ///
     /// **An event, not a time (Task 116).** Every file a scan sees records the
     /// folder's current `scan_generation` (`SourceRepository::begin_scan`), so
     /// "not seen by this scan" is `seen_generation < generation`. Before it was
     /// `last_seen_at < <scan start>`, two clock readings compared as text, which
     /// a clock stepping backwards (or trailing-zero-trimmed fractions) got wrong.
-    pub fn mark_missing_unseen(&self, source_id: &SourceId, generation: i64) -> OrbokResult<u64> {
-        let conn = self.catalog.lock();
-        let n = conn
-            .execute(
-                "UPDATE files SET file_status = 'missing', updated_at = ?3 \
-                 WHERE source_id = ?1 AND seen_generation < ?2 \
-                 AND file_status NOT IN ('missing', 'deleted')",
-                params![source_id.as_str(), generation, now_iso8601()],
-            )
+    pub fn mark_missing_unseen(
+        &self,
+        source_id: &SourceId,
+        generation: i64,
+    ) -> OrbokResult<Vec<String>> {
+        let mut conn = self.catalog.lock();
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(db_err)?;
-        Ok(n as u64)
+        let condition =
+            "source_id = ?1 AND seen_generation < ?2 AND file_status NOT IN ('missing', 'deleted')";
+        let paths: Vec<String> = {
+            let mut stmt = tx
+                .prepare(&format!(
+                    "SELECT canonical_path FROM files WHERE {condition}"
+                ))
+                .map_err(db_err)?;
+            stmt.query_map(params![source_id.as_str(), generation], |r| r.get(0))
+                .map_err(db_err)?
+                .collect::<Result<_, _>>()
+                .map_err(db_err)?
+        };
+        tx.execute(
+            &format!("UPDATE files SET file_status = 'missing', updated_at = ?3 WHERE {condition}"),
+            params![source_id.as_str(), generation, now_iso8601()],
+        )
+        .map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(paths)
     }
 
     /// Status counts for one source (Indexing/Sources view summaries).

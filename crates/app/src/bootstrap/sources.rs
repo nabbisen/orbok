@@ -310,12 +310,38 @@ pub fn prepare_source_again(
     Ok(super::get_health(catalog))
 }
 
-/// Remove a source and its associated indexes from the catalog.
-pub fn remove_source(catalog: &Catalog, source_id_str: &str) -> OrbokResult<()> {
+/// Remove a source and its associated indexes from the catalog, and evict
+/// the extraction cache entries its files held (HANDOFF-059 follow-up §1 --
+/// before this, Remove folder's own confirmation said "orbok removes what
+/// it prepared to search this folder", but its extracted text stayed in
+/// `orbok-cache.sqlite3` until Clear extracted text, Reset, the 90-day
+/// freshness limit, or the idle trim).
+///
+/// **Order: cache first, catalog second**, not the reverse -- the same
+/// order and the same reasoning as [`narrow_source`]'s own doc comment:
+/// failing to open the cache leaves the folder exactly as it was, so "Try
+/// again" starts over; failing after the catalog had changed would leave
+/// entries whose paths nothing knows any more.
+pub fn remove_source(
+    catalog: &Catalog,
+    cache: &orbok::runtime_storage::ProfileCache,
+    source_id_str: &str,
+) -> OrbokResult<()> {
     use orbok_core::SourceId;
     use orbok_db::repo::SourceRepository;
     let source_id = SourceId::from_string(source_id_str.to_string());
-    SourceRepository::new(catalog).delete_with_all_data(&source_id)?;
+    let repo = SourceRepository::new(catalog);
+    let before = repo.all_paths(&source_id)?;
+    cache.evict_extracted(catalog, &before)?;
+    let erased = repo.delete_with_all_data(&source_id)?;
+    // A scan that was already running may have added a file between the
+    // read and the erasure; the erasure took its row, so its entry goes
+    // too (same race `narrow_source` already guards against).
+    let seen: std::collections::HashSet<&String> = before.iter().collect();
+    let late: Vec<String> = erased.into_iter().filter(|p| !seen.contains(p)).collect();
+    if !late.is_empty() {
+        cache.evict_extracted(catalog, &late)?;
+    }
     Ok(())
 }
 

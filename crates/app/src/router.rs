@@ -828,7 +828,12 @@ pub(crate) fn route(app: &mut OrbokApp, message: Message, deps: &AppDeps) -> ice
             return crate::measure_storage_task(deps.runtime.clone(), deps.catalog.clone());
         }
         Message::SourceRemoved(source_id) => {
-            source_removal::remove(&deps.catalog, &mut app.state, source_id);
+            source_removal::remove(
+                &deps.catalog,
+                bootstrap::cache_service(&deps.runtime),
+                &mut app.state,
+                source_id,
+            );
             return iced::Task::none();
         }
         // Task 114: the question opens synchronously (the reducer); its

@@ -130,6 +130,39 @@ fn source_root(conn: &rusqlite::Connection, id: &SourceId) -> OrbokResult<String
     })
 }
 
+/// Delete the keyword-index rows (`chunk_fts`, `chunk_fts_trigram`) of every
+/// chunk `chunks_select_sql` selects, addressed via `keyword_index_records`
+/// -- **before** anything deletes those chunks: both FTS tables are
+/// contentless, so `keyword_index_records` is the only `chunk_id` <->
+/// FTS-rowid link that exists, and a chunk delete cascades straight through
+/// it (`keyword_index_records.chunk_id` is `ON DELETE CASCADE`), stranding
+/// the FTS rows if it ran first (RFC-059 Amendment 1 §2a.1, Review 213).
+/// Shared by [`erase_files`] (erasing `files` rows too) and
+/// [`crate::repo::chunks::ChunkRepository::erase_for_missing_files`]
+/// (erasing only the chunks, keeping the `files` row as `missing`) so
+/// RFC-059's delete order exists in one place, not two.
+pub(crate) fn delete_fts_for_chunks(
+    tx: &rusqlite::Transaction<'_>,
+    chunks_select_sql: &str,
+    binds: impl rusqlite::Params + Copy,
+) -> OrbokResult<()> {
+    for (fts, rowid) in [
+        ("chunk_fts", "fts_rowid"),
+        ("chunk_fts_trigram", "trigram_fts_rowid"),
+    ] {
+        tx.execute(
+            &format!(
+                "DELETE FROM {fts} WHERE rowid IN ( \
+                     SELECT k.{rowid} FROM keyword_index_records k \
+                     WHERE k.chunk_id IN ({chunks_select_sql}) AND k.{rowid} IS NOT NULL)"
+            ),
+            binds,
+        )
+        .map_err(db_err)?;
+    }
+    Ok(())
+}
+
 /// Erase the `files` rows of alias `f` matching `where_sql AND extra_sql`,
 /// keyword-index rows first (they are keyed by chunk, which the file delete
 /// cascades to), as `delete_with_all_data` does for a whole source.
@@ -143,20 +176,7 @@ fn erase_files(
         "SELECT c.chunk_id FROM chunks c JOIN files f ON f.file_id = c.file_id \
          WHERE {where_sql} AND {extra_sql}"
     );
-    for (fts, rowid) in [
-        ("chunk_fts", "fts_rowid"),
-        ("chunk_fts_trigram", "trigram_fts_rowid"),
-    ] {
-        tx.execute(
-            &format!(
-                "DELETE FROM {fts} WHERE rowid IN ( \
-                     SELECT k.{rowid} FROM keyword_index_records k \
-                     WHERE k.chunk_id IN ({chunks}) AND k.{rowid} IS NOT NULL)"
-            ),
-            binds,
-        )
-        .map_err(db_err)?;
-    }
+    delete_fts_for_chunks(tx, &chunks, binds)?;
     let erased = tx
         .execute(
             &format!("DELETE FROM files WHERE file_id IN (SELECT f.file_id FROM files f WHERE {where_sql} AND {extra_sql})"),
@@ -540,6 +560,23 @@ impl<'a> SourceRepository<'a> {
         Ok(())
     }
 
+    /// The canonical paths of every file a source holds, whole-folder, not
+    /// narrowed to the top level -- what [`Self::delete_with_all_data`]
+    /// erases, read first so the caller can evict their extraction-cache
+    /// entries before the catalog changes (HANDOFF-059 follow-up §1, the
+    /// same reason [`Self::paths_below_top_level`] exists for
+    /// `narrow_to_top_level`).
+    pub fn all_paths(&self, id: &SourceId) -> OrbokResult<Vec<String>> {
+        let conn = self.catalog.lock();
+        let mut stmt = conn
+            .prepare("SELECT f.canonical_path FROM files f WHERE f.source_id = ?1")
+            .map_err(db_err)?;
+        stmt.query_map(params![id.as_str()], |r| r.get(0))
+            .map_err(db_err)?
+            .collect::<Result<_, _>>()
+            .map_err(db_err)
+    }
+
     /// Remove-source option 3 (RFC-003 §10.3): delete the source row and
     /// let foreign keys cascade through files → extraction → chunks →
     /// indexes. Source files on disk are never touched.
@@ -554,11 +591,25 @@ impl<'a> SourceRepository<'a> {
     /// via `files -> chunks -> keyword_index_records` for this source, in
     /// the same transaction as the `sources` delete -- the same shape as
     /// `remove_replaced_stale_indexes`'s own fix (RFC-059 §6).
-    pub fn delete_with_all_data(&self, id: &SourceId) -> OrbokResult<()> {
+    ///
+    /// Returns the erased files' canonical paths (HANDOFF-059 follow-up §1),
+    /// the same shape [`Self::narrow_to_top_level`] already returns, for the
+    /// caller to evict any erased here that were not in its own
+    /// [`Self::all_paths`] read (a scan that added a file in between).
+    pub fn delete_with_all_data(&self, id: &SourceId) -> OrbokResult<Vec<String>> {
         let mut conn = self.catalog.lock();
         let tx = conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(db_err)?;
+        let paths: Vec<String> = {
+            let mut stmt = tx
+                .prepare("SELECT f.canonical_path FROM files f WHERE f.source_id = ?1")
+                .map_err(db_err)?;
+            stmt.query_map(params![id.as_str()], |r| r.get(0))
+                .map_err(db_err)?
+                .collect::<Result<_, _>>()
+                .map_err(db_err)?
+        };
         // The same erasure a file leaving a folder gets (`narrow_to_top_level`),
         // for every file of the folder: one implementation, at file
         // granularity (Task 114).
@@ -569,7 +620,7 @@ impl<'a> SourceRepository<'a> {
         )
         .map_err(db_err)?;
         tx.commit().map_err(db_err)?;
-        Ok(())
+        Ok(paths)
     }
 }
 
