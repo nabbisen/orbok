@@ -106,7 +106,8 @@ Found by the documentation audit of 2026-12-30 unless noted.
 | 4 | **e5 is used without its `query: ` / `passage: ` prefixes** on both the search and the indexing path. Found by the 2026-09-01 audit and recorded only here until now. | HANDOFF-012 follow-up |
 | 5 | **Every model is registered as `multilingual-e5-small`/`v1`**, so a different model chosen from the person's own files shares the old vectors' identity; RFC-012 criterion 5 (stale on model change) has no production caller. | HANDOFF-012 follow-up |
 | 6 | **Two Safe cleanup buttons clear tables nothing writes**, and the default Storage view calls the documents' extracted text "Temporary previews". | HANDOFF-011 follow-up (RFC-011 Amendment 3) |
-| 7 | Checks that claim more than they do: an empty "security" test in CI, an untested consent branch, self-referential download-policy tests, a sensitive path in a warning, a dead delete path. | Task 163 |
+| 7 | ~~Checks that claim more than they do: an empty "security" test in CI, an untested consent branch, self-referential download-policy tests, a sensitive path in a warning, a dead delete path.~~ Closed in 0.33.0 (Review 349; the dead delete path is kept on purpose, RFC-059). | Task 163 |
+| 8 | **Tab does nothing on the model-setup screens.** The wizard is drawn outside snora's layout, so no Tab handling reaches it; a keyboard user has only Enter and Escape there. Found during the snora 0.78 upgrade. | Task 165 |
 
 ### Open RFC work
 
