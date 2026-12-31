@@ -384,6 +384,17 @@ That push runs `.github/workflows/release.yml`, which:
    variable `STORE_PUBLISH` is `true`**, which the owner sets after the
    first green dry run.
 
+   Before any of that, `store-check` (gating `release`, `crates` and
+   `publish` directly) confirms the Store credentials are present, that
+   no submission is already pending in Partner Center, and — since the
+   2026-12-30 incident where `STORE_PRODUCT_ID` named another app's
+   product and a draft was created on it before the Store's own
+   commit-time check caught the mismatch — that the product
+   `STORE_PRODUCT_ID` answers for is orbok's own: its
+   `packageIdentityName` must equal `Identity/Name` in
+   `packaging/windows/AppxManifest.xml`. A mismatch stops the release
+   before `publish` runs at all (`scripts/store-check.sh app`).
+
 A manual run of the same workflow (`workflow_dispatch`) is always a dry
 run: every job that needs no secret runs for real (so `verify`,
 `archive` and `msix` are genuinely exercised on `main`); `store-check`

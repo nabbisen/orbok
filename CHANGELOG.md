@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### For maintainers
+
+- `store-check` refuses a Store product whose own package identity name
+  does not match orbok's (`packaging/windows/AppxManifest.xml`), before
+  anything is published. The first 0.33.0 tag's run submitted a draft to
+  another app's product after `STORE_PRODUCT_ID` was set to the wrong
+  value; only the Store's own commit-time check caught it, and only
+  after a draft already existed there.
+
 ## [0.33.0] — 2026-12-29
 
 ### Security

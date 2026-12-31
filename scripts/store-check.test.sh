@@ -26,8 +26,18 @@ exit "${FAKE_EXIT_CODE:-0}"
 EOF
 chmod +x "$tmp/fake-msstore"
 
+# HANDOFF-068 (2026-12-31 update): a fake AppxManifest.xml, never the real one, so the
+# expected identity is known and fixed regardless of what orbok's own manifest says.
+fake_manifest="$tmp/AppxManifest.xml"
+cat > "$fake_manifest" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<Package>
+  <Identity Name="nabbisen.orbok" Version="1.0.0.0" />
+</Package>
+EOF
+
 sc() { # calls store-check.sh app with FAKE_RESPONSE_FILE/FAKE_EXIT_CODE already exported
-  STORE_PRODUCT_ID=prod123 MSSTORE="$tmp/fake-msstore" PYTHON="$PY" \
+  STORE_PRODUCT_ID=prod123 MSSTORE="$tmp/fake-msstore" PYTHON="$PY" MANIFEST="$fake_manifest" \
     bash "${SC_UNDER:-scripts/store-check.sh}" app
 }
 
@@ -35,7 +45,7 @@ write() { printf '%s' "$2" > "$tmp/$1"; echo "$tmp/$1"; }
 
 sc_cases() {
   # (a) a clean answer: passes.
-  export FAKE_RESPONSE_FILE; FAKE_RESPONSE_FILE=$(write clean.json '{"Id":"app123","PendingApplicationSubmission":null,"Marker":"SC_TEST_MARKER_9f3a"}')
+  export FAKE_RESPONSE_FILE; FAKE_RESPONSE_FILE=$(write clean.json '{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.orbok","Marker":"SC_TEST_MARKER_9f3a"}')
   export FAKE_EXIT_CODE=0
   if out=$(sc 2>&1); then ok "a clean answer: passes"; else fail "a clean answer: passes ($out)"; fi
 
@@ -60,7 +70,9 @@ sc_cases() {
   fi
 
   # (c) no id at all: refused.
-  FAKE_RESPONSE_FILE=$(write no_id.json '{"PendingApplicationSubmission":null,"Name":"orbok"}')
+  # a correct PackageIdentityName, so a removed id check is the only thing that would let
+  # this fixture through -- not incidentally caught by the identity check too.
+  FAKE_RESPONSE_FILE=$(write no_id.json '{"PendingApplicationSubmission":null,"Name":"orbok","PackageIdentityName":"nabbisen.orbok"}')
   if out=$(sc 2>&1); then fail "no id at all: refused ($out)"; else ok "no id at all: refused"; fi
 
   # (d) not JSON at all: refused.
@@ -75,8 +87,10 @@ sc_cases() {
   # even though its stdout alone would otherwise read as a clean
   # application with no submission pending -- and that stdout (which
   # may carry secrets in a real run) is never shown.
+  # otherwise-correct, including the identity, so a disabled exit-code check is the only
+  # thing that would let this fixture through.
   export FAKE_EXIT_CODE
-  FAKE_RESPONSE_FILE=$(write cli_refused.json '{"Id":"app123","PendingApplicationSubmission":null,"Marker":"SC_TEST_MARKER_refused"}')
+  FAKE_RESPONSE_FILE=$(write cli_refused.json '{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.orbok","Marker":"SC_TEST_MARKER_refused"}')
   FAKE_EXIT_CODE=1
   if out=$(sc 2>&1); then fail "msstore itself refuses: refused ($out)"; else ok "msstore itself refuses: refused"; fi
   FAKE_EXIT_CODE=0
@@ -84,17 +98,40 @@ sc_cases() {
   # (e) a banner line before the JSON: handled, passes.
   FAKE_RESPONSE_FILE=$(write banner.json 'msstore CLI v0.4.5
 Signing in...
-{"Id":"app123","PendingApplicationSubmission":null,"Marker":"SC_TEST_MARKER_banner"}')
+{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.orbok","Marker":"SC_TEST_MARKER_banner"}')
   if out=$(sc 2>&1); then ok "a banner line before the JSON: handled, passes"; else fail "a banner line before the JSON: handled, passes ($out)"; fi
 
   # (f) CRLF line endings: handled, passes.
   FAKE_RESPONSE_FILE="$tmp/crlf.json"
-  printf '{"Id":"app123",\r\n"PendingApplicationSubmission":null,\r\n"Marker":"SC_TEST_MARKER_crlf"}\r\n' > "$FAKE_RESPONSE_FILE"
+  printf '{"Id":"app123",\r\n"PendingApplicationSubmission":null,\r\n"PackageIdentityName":"nabbisen.orbok",\r\n"Marker":"SC_TEST_MARKER_crlf"}\r\n' > "$FAKE_RESPONSE_FILE"
   if out=$(sc 2>&1); then ok "CRLF line endings: handled, passes"; else fail "CRLF line endings: handled, passes ($out)"; fi
+
+  # (h) HANDOFF-068 (2026-12-31 update): a product whose own identity is
+  # another app's: refused -- the 2026-12-30 incident this check exists
+  # for (STORE_PRODUCT_ID named omriss's product, not orbok's).
+  FAKE_RESPONSE_FILE=$(write wrong_identity.json '{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.omriss","Marker":"SC_TEST_MARKER_wrong_identity"}')
+  if out=$(sc 2>&1); then
+    fail "a product whose identity is another app's: refused ($out)"
+  elif grep -qi "nabbisen.omriss" <<<"$out" && grep -qi "nabbisen.orbok" <<<"$out"; then
+    ok "a product whose identity is another app's: refused, naming both identities"
+  else
+    fail "a product whose identity is another app's: refused, but did not name both identities ($out)"
+  fi
+
+  # (i) the identity key absent entirely: refused.
+  FAKE_RESPONSE_FILE=$(write no_identity.json '{"Id":"app123","PendingApplicationSubmission":null,"Marker":"SC_TEST_MARKER_no_identity"}')
+  if out=$(sc 2>&1); then fail "the identity key is absent: refused ($out)"; else ok "the identity key is absent: refused"; fi
+
+  # (j) the identity is exactly orbok's own: accepted (already exercised
+  # by (a)/(e)/(f) above; a dedicated case for clarity and so a future
+  # edit to those fixtures cannot silently drop this coverage).
+  FAKE_RESPONSE_FILE=$(write right_identity.json '{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.orbok","Marker":"SC_TEST_MARKER_right_identity"}')
+  if out=$(sc 2>&1); then ok "the identity is exactly orbok's own: accepted"; else fail "the identity is exactly orbok's own: accepted ($out)"; fi
 
   # (g) the whole answer is never printed, across every case above.
   all_out=""
-  for f in clean.json pending_lower.json pending_upper.json no_id.json not_json.txt a_list.json banner.json; do
+  for f in clean.json pending_lower.json pending_upper.json no_id.json not_json.txt a_list.json banner.json \
+           wrong_identity.json no_identity.json right_identity.json; do
     FAKE_RESPONSE_FILE="$tmp/$f"
     all_out="$all_out
 $(sc 2>&1)"
@@ -115,6 +152,21 @@ $(sc 2>&1)"
 }
 
 sc_cases
+
+# A missing manifest must actually stop the script, not silently carry on with an empty
+# expected identity (an earlier draft of this check had exactly that bug: `expected_identity`
+# called `die` from inside a command substitution, whose `exit` only ended that subshell).
+FAKE_RESPONSE_FILE=$(write clean_for_missing_manifest.json '{"Id":"app123","PendingApplicationSubmission":null,"PackageIdentityName":"nabbisen.orbok"}')
+FAKE_EXIT_CODE=0
+if out=$(STORE_PRODUCT_ID=prod123 MSSTORE="$tmp/fake-msstore" PYTHON="$PY" MANIFEST="$tmp/does-not-exist.xml" \
+    bash "${SC_UNDER:-scripts/store-check.sh}" app 2>&1); then
+  fail "a missing manifest: stops the script ($out)"
+elif grep -qi "Identity" <<<"$out"; then
+  ok "a missing manifest: stops the script, naming the real problem"
+else
+  fail "a missing manifest: stops the script, but not with a message naming the real problem ($out)"
+fi
+
 [ "$fails" = 0 ] || fail_summary="store-check.sh: $fails cases failed (above)"
 if [ -n "${fail_summary:-}" ]; then echo "$fail_summary" >&2; fi
 
@@ -153,6 +205,7 @@ mutate_sc "an answer with no id is let through" "t=t.replace('if \"id\" not in k
 mutate_sc "a banner line is not skipped" "t=t.replace('re.search(r\"^[ \\\\t]*([\\\\[{])\", text, re.M)','re.match(r\"([\\\\[{])\", text)')"
 mutate_sc "the refusal exit code is not checked" "t=t.replace('if [ \$rc -ne 0 ]; then\n','if false; then\n')"
 mutate_sc "the raw answer is echoed on a refusal" "t=t.replace('die \"msstore apps get was refused','echo \"\$out\"\n  die \"msstore apps get was refused')"
+mutate_sc "the identity comparison is removed" "t=t.replace('if not got or got != want:\n','if False:\n')"
 fi
 
 if [ "$fails" -eq 0 ]; then

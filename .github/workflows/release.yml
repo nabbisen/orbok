@@ -265,7 +265,7 @@ jobs:
             --tenantId "$AZURE_AD_TENANT_ID" --sellerId "$SELLER_ID" \
             --clientId "$AZURE_AD_APPLICATION_CLIENT_ID" --clientSecret "$AZURE_AD_APPLICATION_SECRET"
 
-      - name: the Store answers for the app, and nothing is pending
+      - name: the Store answers for orbok's own product, and nothing is pending
         env:
           STORE_PRODUCT_ID: ${{ secrets.STORE_PRODUCT_ID }}
           MSSTORE: ${{ runner.temp }}/msstore/msstore.exe
