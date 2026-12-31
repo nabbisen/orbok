@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tab now moves between the controls on the model-setup screens.
+- Tab now moves between the controls on the model-setup screens again.
+  In 0.33.0 it did nothing there, so a keyboard user had only Enter and
+  Escape on those screens.
 
 ### For maintainers
 
