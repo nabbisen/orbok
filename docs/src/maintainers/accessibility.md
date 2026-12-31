@@ -362,7 +362,7 @@ or not (see that file's own module comment).
 
 ### 2.1.2 No Keyboard Trap
 
-**Status: Met — re-assessed 2026-12-31 (Task 164, snora 0.78).**
+**Status: Met — re-assessed 2026-12-31 (Task 165, the setup screens).**
 
 Tab traversal reaches real controls, not only the 4 text inputs (2.1.1).
 `render`'s own Tab handling runs `snora_interaction::TabKeys`. Through
@@ -387,12 +387,25 @@ rendered inside the same `render`-wrapped tree as the rest of its page
 is not verified here and is not claimed. The wizard screens are a
 third shape again: `OrbokApp::view` returns them directly when
 `state.wizard.is_some()` (`shell.rs`), bypassing `render`/`AppLayout`
-entirely, so Tab is not captured there at all (`Status::Ignored`,
-confirmed directly) -- unchanged by the 0.78 bump either way, since
-there was never a Tab cycle on that screen to wrap. `Escape` remains
-the keyboard-only way *out* of every question and the wizard,
-independent of whatever the Tab key does or does not do on each. No
-trap, for any of these shapes.
+entirely -- **through Task 164, Tab was not captured there at all**
+(`Status::Ignored`, confirmed directly), a regression from Task 024's
+own universal Tab binding that HANDOFF-066 (`9996d75`, 2026-12-27)
+removed without noticing the wizard needed the same `answer_tab`
+wrapper it gave `startup_failure.rs`'s window for exactly this shape.
+**Fixed by Task 165:** the wizard branch is now wrapped in
+`snora::keyboard::answer_tab` too, so Tab reaches every control on
+every setup screen and wraps there, the same closed loop the main
+window has -- proved per `WizardKind`, not just the default screen
+(`keyboard_reachability.rs::tab_is_captured_on_every_wizard_screen`/
+`tab_wraps_on_every_wizard_screen_without_ever_leaving_nothing_focused`/
+its Shift+Tab twin). Unlike the main window's cycle, the wizard's is
+trivially confined: nothing else is in the tree while a setup screen is
+showing, so Tab cannot reach anything beyond that screen's own
+controls -- not the same guarantee a real dialog/sheet would make
+*inside* a bigger window, but the same end result here. `Escape`
+remains the keyboard-only way *out* of every question and the wizard,
+independent of whatever the Tab key does on each. No trap, for any of
+these shapes.
 
 ### 2.4.3 Focus Order
 
@@ -789,6 +802,9 @@ its icon and label alone.
 | `key_map_tab_does_nothing` | `tests/a11y.rs` | `Tab`/`Shift+Tab` → `None` (snora 0.77, RFC-161: `render` takes the key, not this map) |
 | `tab_is_captured_by_the_view_itself` | `tests/keyboard_reachability.rs` | `Simulator::tap_key`/a hand-built Shift+Tab on `OrbokApp::view()` → `event::Status::Captured` |
 | `tab_is_captured_by_answer_tab` | `tests/task071_startup_failure.rs` | Same, on the startup-failure window, proving its `answer_tab` wrapper |
+| `tab_wraps_without_ever_leaving_nothing_focused`, `shift_tab_wraps_without_ever_leaving_nothing_focused` | `tests/keyboard_reachability.rs` | 60 presses against the real main window; focus checked live via `Focusable::is_focused` after every press, never nothing focused (Task 164, snora 0.78) |
+| `tab_is_captured_on_every_wizard_screen` | `tests/keyboard_reachability.rs` | Tab and Shift+Tab are `Status::Captured` on every `WizardKind`, not just the default screen (Task 165) |
+| `tab_wraps_on_every_wizard_screen_without_ever_leaving_nothing_focused`, `shift_tab_wraps_on_every_wizard_screen_without_ever_leaving_nothing_focused` | `tests/keyboard_reachability.rs` | The main window's wrap property (Task 164), proved separately for every `WizardKind` with a focusable control -- `ReadyInFlight` has none by design and is excluded, not silently passed (Task 165) |
 | `key_map_source_arrows_scoped_to_sources_view` | `tests/a11y.rs` | Arrow keys route to Sources' own selection, not Search's (Task 024) |
 | `key_map_enter_confirms_by_context` | `tests/a11y.rs` | `Enter` (not typing) dispatches the right concrete Message per dialog/wizard/list context (Task 024) |
 | `key_map_no_text_swallow` | `tests/a11y.rs` | Printable keys not intercepted while typing |

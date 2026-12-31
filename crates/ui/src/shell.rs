@@ -257,16 +257,31 @@ fn confirm_message(ctx: &KeyboardContext) -> Option<Message> {
             // `Status::Ignored` (`iced_futures::keyboard::listen`'s own
             // filter). A captured Enter never reaches this function at
             // all. Verified against the real running app, not just read
-            // from source: with the path input Tab-focused and text
-            // typed, Enter reached only `WizardValidate` (the Checked
-            // page rendered, not DownloadConsent); with nothing focused,
-            // the same Enter reached only this arm (DownloadConsent
-            // rendered). No path produced both. `CheckedNotOk`'s own
-            // primary action is `WizardValidate` itself -- already
-            // reachable through the text input's native submit whenever
-            // it has focus -- so it stays unbound here rather than bind a
-            // second, redundant path to the same message; not reconsidered
-            // further since it was outside this task's scope.
+            // from source, the same day this arm was added (Task 027,
+            // 2026-08-17): with the path input Tab-focused and text typed,
+            // Enter reached only `WizardValidate` (the Checked page
+            // rendered, not DownloadConsent); with nothing focused, the
+            // same Enter reached only this arm (DownloadConsent rendered).
+            // No path produced both. That verification needed Tab to
+            // reach the wizard's path input at all, which depended on
+            // Task 024's own universal `Message::FocusNext`/`FocusPrevious`
+            // Tab handling (applied on every screen, independent of what
+            // the widget tree itself captured) -- HANDOFF-066 (`9996d75`,
+            // 2026-12-27) removed that binding in favour of `render`'s own
+            // Tab handling and wrapped `startup_failure.rs`'s window in
+            // `answer_tab` for the same reason, but missed doing the same
+            // for the wizard, so from then until Task 165 (2026-12-31,
+            // which fixed it) Tab could not reach the path input at all --
+            // "with the path input Tab-focused" could not have been
+            // reproduced in that window, though the Enter dispatch logic
+            // itself never changed. Task 165's fix (`answer_tab` around
+            // the wizard branch in `view`) makes it reproducible again.
+            // `CheckedNotOk`'s own primary action is `WizardValidate`
+            // itself -- already reachable through the text input's native
+            // submit whenever it has focus -- so it stays unbound here
+            // rather than bind a second, redundant path to the same
+            // message; not reconsidered further since it was outside Task
+            // 027's scope.
             WizardKind::Setup => Some(Message::DownloadModel),
             WizardKind::CheckedNotOk => None,
             WizardKind::DownloadConsent => Some(Message::ConfirmModelDownload),
@@ -407,12 +422,19 @@ impl OrbokApp {
             });
 
         // ── Startup wizard takes priority ──────────────────────────────
+        // Task 165 (ROADMAP Defect #8): the wizard replaces the shell
+        // instead of living inside it, so it never reaches `render`
+        // (below) and gets nothing for free -- the same shape as
+        // `startup_failure.rs`'s window, wrapped in `answer_tab` there
+        // for the same reason. Wrapped here, not moved into `AppLayout`:
+        // the wizard deliberately replaces the shell, not just its body.
         if self.state.wizard.is_some() {
             let wizard = views::wizard_view(&self.state);
-            return match notice_region {
+            let tree: Element<'_, Message> = match notice_region {
                 Some(notice) => iced::widget::column![notice, wizard].into(),
                 None => wizard,
             };
+            return snora::keyboard::answer_tab(tree);
         }
 
         // ── Sidebar: three top-level groups ───────────────────────────

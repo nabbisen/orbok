@@ -20,7 +20,9 @@
 use crate::i18n::{MessageKey, tr};
 use crate::shell::{KeyboardContext, OrbokApp, key_to_message};
 use crate::state::{
-    AppState, Message, ModelDownloadConsent, SourceCard, ViewId, WizardKind, WizardState,
+    AppState, Message, ModelArtifact, ModelConsentReturn, ModelDeliveryFailure,
+    ModelDownloadConsent, ModelPersistenceState, ModelProvenance, SourceCard, ViewId,
+    WizardFileCheck, WizardKind, WizardState,
 };
 use crate::tests::iced_test_guard;
 use iced::keyboard::{Key, Modifiers, key::Named};
@@ -597,16 +599,278 @@ fn shift_tab_wraps_without_ever_leaving_nothing_focused() {
     );
 }
 
-// Task 164 "Do" item 5's second half -- "Tab past the last control ...
-// in one dialog" -- does not apply: orbok has no `snora::dialog`/
-// `snora::sheet`/toast widget anywhere (grepped; the only "Dialog"
-// hits are i18n message-key names, not the widget), so there is no
-// snora-owned dialog-scoped Tab cycle for the migration guide's
-// within-a-dialog wrap claim to apply to. The wizard screens look like
-// dialogs but are not one: `OrbokApp::view` returns them as the bare
-// top-level element when `state.wizard.is_some()` (`shell.rs`), not
-// through `render`'s `AppLayout` wrapper -- confirmed directly: Tab on
-// a wizard screen is `Status::Ignored`, not merely unwrapped, the same
-// under 0.77 and 0.78 alike. That gap pre-dates this task and is not
-// something the snora 0.78 bump touches either way, so it is left
-// alone here.
+// Task 165 (ROADMAP Defect #8, found by Request 350 §3): the wizard
+// screens are the one shape `render` never reaches -- `OrbokApp::view`
+// returns them as the bare top-level element when `state.wizard.is_some()`
+// (`shell.rs`), the same as `startup_failure.rs`'s window. Through
+// 2026-12-27 this was not a gap: Task 024's own `Message::FocusNext`/
+// `FocusPrevious` moved focus on every screen, the wizard included,
+// independent of whatever the widget tree itself captured. HANDOFF-066
+// (`9996d75`, 2026-12-27) removed that universal binding in favour of
+// `render`'s own Tab handling, and wrapped `startup_failure.rs`'s window
+// in `answer_tab` for the same reason this fixes the wizard -- but missed
+// doing the same here, so Tab regressed from working to `Status::Ignored`
+// without anyone noticing until Task 164 (2026-12-31) checked directly for
+// a different reason and found it. Fixed in `shell.rs`'s wizard branch the
+// same way: wrapped the whole returned tree (notice region included) in
+// `snora::keyboard::answer_tab`.
+
+/// Every [`WizardKind`], with one representative [`WizardState`] built the
+/// same way `smoke_views.rs` and `task123_the_model_page_says_what_is_true.rs`
+/// already build theirs -- not reduced to the kind alone, since it is the
+/// real state that `OrbokApp::view` renders and `answer_tab` wraps.
+fn every_wizard_state() -> Vec<(WizardKind, AppState)> {
+    let consent = ModelDownloadConsent::trusted_default("/managed/models".into());
+    let mut states = Vec::new();
+
+    let setup = AppState {
+        wizard: Some(WizardState::NotConfigured),
+        ..Default::default()
+    };
+    states.push((WizardKind::Setup, setup));
+
+    let download_consent = AppState {
+        wizard: Some(WizardState::DownloadConsent {
+            presentation: consent.clone(),
+            return_to: ModelConsentReturn::NotConfigured,
+        }),
+        ..Default::default()
+    };
+    states.push((WizardKind::DownloadConsent, download_consent));
+
+    let mut downloading = AppState::default();
+    let reserved_ready_id = downloading.model_flow_ids.allocate_ready().unwrap();
+    downloading.wizard = Some(WizardState::Downloading {
+        reserved_ready_id,
+        dest_dir: "/managed/generation".into(),
+        presentation: consent.clone(),
+        return_to: ModelConsentReturn::NotConfigured,
+        current_artifact: Some(ModelArtifact::Tokenizer),
+        bytes: 5,
+        total: 10,
+        files_done: 0,
+        files_total: 2,
+        cancelling: false,
+    });
+    states.push((WizardKind::Downloading, downloading));
+
+    let download_failed = AppState {
+        wizard: Some(WizardState::DownloadFailed {
+            presentation: consent.clone(),
+            return_to: ModelConsentReturn::NotConfigured,
+            failure: ModelDeliveryFailure::Connection,
+        }),
+        ..Default::default()
+    };
+    states.push((WizardKind::DownloadFailed, download_failed));
+
+    let checked_ok = AppState {
+        wizard: Some(WizardState::Checked {
+            model_dir: "/x".into(),
+            checks: vec![WizardFileCheck {
+                relative_path: "tokenizer.json".into(),
+                found: true,
+                size_mb: Some(1.0),
+            }],
+            all_ok: true,
+        }),
+        ..Default::default()
+    };
+    states.push((WizardKind::CheckedOk, checked_ok));
+
+    let checked_not_ok = AppState {
+        wizard: Some(WizardState::Checked {
+            model_dir: "/x".into(),
+            checks: vec![WizardFileCheck {
+                relative_path: "tokenizer.json".into(),
+                found: false,
+                size_mb: None,
+            }],
+            all_ok: false,
+        }),
+        ..Default::default()
+    };
+    states.push((WizardKind::CheckedNotOk, checked_not_ok));
+
+    let mut ready_idle = AppState::default();
+    let ready_id = ready_idle.model_flow_ids.allocate_ready().unwrap();
+    ready_idle.wizard = Some(WizardState::Ready {
+        ready_id,
+        model_dir: "/x".into(),
+        provenance: ModelProvenance::UserSupplied,
+        persistence: ModelPersistenceState::Idle,
+    });
+    states.push((WizardKind::ReadyIdle, ready_idle));
+
+    let mut ready_failed = AppState::default();
+    let ready_id = ready_failed.model_flow_ids.allocate_ready().unwrap();
+    ready_failed.wizard = Some(WizardState::Ready {
+        ready_id,
+        model_dir: "/x".into(),
+        provenance: ModelProvenance::AppManaged,
+        persistence: ModelPersistenceState::Failed,
+    });
+    states.push((WizardKind::ReadyFailed, ready_failed));
+
+    let mut ready_in_flight = AppState::default();
+    let ready_id = ready_in_flight.model_flow_ids.allocate_ready().unwrap();
+    let attempt = ready_in_flight
+        .model_flow_ids
+        .allocate_persistence_attempt()
+        .unwrap();
+    ready_in_flight.wizard = Some(WizardState::Ready {
+        ready_id,
+        model_dir: "/x".into(),
+        provenance: ModelProvenance::AppManaged,
+        persistence: ModelPersistenceState::InFlight(attempt),
+    });
+    states.push((WizardKind::ReadyInFlight, ready_in_flight));
+
+    let mut ready_load_failed = AppState::default();
+    let ready_id = ready_load_failed.model_flow_ids.allocate_ready().unwrap();
+    let attempt = ready_load_failed
+        .model_flow_ids
+        .allocate_persistence_attempt()
+        .unwrap();
+    ready_load_failed.wizard = Some(WizardState::Ready {
+        ready_id,
+        model_dir: "/x".into(),
+        provenance: ModelProvenance::AppManaged,
+        persistence: ModelPersistenceState::LoadFailed(attempt),
+    });
+    states.push((WizardKind::ReadyLoadFailed, ready_load_failed));
+
+    for (kind, state) in &states {
+        assert_eq!(
+            state.wizard.as_ref().unwrap().kind(),
+            *kind,
+            "fixture built for {kind:?} does not actually report that kind"
+        );
+    }
+    assert_eq!(
+        states.len(),
+        10,
+        "one fixture per WizardKind variant -- update this list if WizardKind grows"
+    );
+    states
+}
+
+// Task 165 item 2 bullet 1: Tab and Shift+Tab are captured on every
+// WizardKind, not just the default (`NotConfigured`) case the pre-165
+// tests above only ever exercised.
+#[test]
+fn tab_is_captured_on_every_wizard_screen() {
+    let _guard = iced_test_guard();
+    for (kind, state) in every_wizard_state() {
+        let app = OrbokApp::with_state(state);
+        let mut ui = simulator(app.view());
+        assert_eq!(
+            ui.tap_key(Key::Named(Named::Tab)),
+            iced::event::Status::Captured,
+            "{kind:?}: Tab must be captured on the wizard (Task 165, answer_tab)"
+        );
+    }
+    for (kind, state) in every_wizard_state() {
+        let app = OrbokApp::with_state(state);
+        let mut ui = simulator(app.view());
+        let status = ui
+            .simulate(shift_tab_events())
+            .first()
+            .copied()
+            .unwrap_or(iced::event::Status::Ignored);
+        assert_eq!(
+            status,
+            iced::event::Status::Captured,
+            "{kind:?}: Shift+Tab must be captured on the wizard too"
+        );
+    }
+}
+
+// Task 165 item 2 bullet 2: Tab moves focus through every focusable
+// control on each wizard page and wraps, the same property Task 164
+// proved for the main window -- `answer_tab` wraps only the tree it is
+// given, and the wizard is the *whole* tree while it is showing, so this
+// is the wizard's own, separate Tab cycle, not the main window's.
+//
+// Real per-page focusable counts, read with a probe before writing this
+// bound, not guessed: Setup/FileMissing 6, CheckedNotOk 4, CheckedOk 3,
+// DownloadConsent/DownloadFailed/ReadyIdle/ReadyFailed/ReadyLoadFailed 2,
+// Downloading 1, ReadyInFlight 0. 20 presses is more than three times the
+// busiest page's own count (Setup, 6).
+//
+// `ReadyInFlight` is excluded: "nothing to confirm while a save is
+// already running" (its own doc comment on `WizardKind::ReadyInFlight`)
+// means it renders no focusable control at all -- confirmed by the same
+// probe, not assumed. Tab is still `Status::Captured` there (proven
+// above); there is simply nothing for it to focus, by design, not a gap
+// this test would be right to flag.
+#[test]
+fn tab_wraps_on_every_wizard_screen_without_ever_leaving_nothing_focused() {
+    let _guard = iced_test_guard();
+    const PRESSES: usize = 20;
+    for (kind, state) in every_wizard_state() {
+        if kind == WizardKind::ReadyInFlight {
+            continue;
+        }
+        let app = OrbokApp::with_state(state);
+        let mut ui = simulator(app.view());
+        let mut focus_per_press = Vec::with_capacity(PRESSES);
+        for _ in 0..PRESSES {
+            ui.tap_key(Key::Named(Named::Tab));
+            let found: Arc<Mutex<bool>> = Arc::default();
+            let sink = found.clone();
+            let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+                if let Candidate::Focusable { state, .. } = c
+                    && state.is_focused()
+                {
+                    *sink.lock().unwrap() = true;
+                }
+                None
+            });
+            focus_per_press.push(*found.lock().unwrap());
+        }
+        assert!(
+            focus_per_press.iter().all(|&focused| focused),
+            "{kind:?}: Tab must never leave nothing focused on the wizard: \
+             {focus_per_press:?}"
+        );
+    }
+}
+
+// The same property for Shift+Tab, its own test rather than folded into
+// the one above: `shift_tab_events` rebuilds the `Simulator` state each
+// time it is called through `ui.simulate`, and keeping the two directions
+// in separate loops (as the main-window tests do) keeps a failure's
+// direction unambiguous from the test name alone.
+#[test]
+fn shift_tab_wraps_on_every_wizard_screen_without_ever_leaving_nothing_focused() {
+    let _guard = iced_test_guard();
+    const PRESSES: usize = 20;
+    for (kind, state) in every_wizard_state() {
+        if kind == WizardKind::ReadyInFlight {
+            continue;
+        }
+        let app = OrbokApp::with_state(state);
+        let mut ui = simulator(app.view());
+        let mut focus_per_press = Vec::with_capacity(PRESSES);
+        for _ in 0..PRESSES {
+            let _ = ui.simulate(shift_tab_events());
+            let found: Arc<Mutex<bool>> = Arc::default();
+            let sink = found.clone();
+            let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+                if let Candidate::Focusable { state, .. } = c
+                    && state.is_focused()
+                {
+                    *sink.lock().unwrap() = true;
+                }
+                None
+            });
+            focus_per_press.push(*found.lock().unwrap());
+        }
+        assert!(
+            focus_per_press.iter().all(|&focused| focused),
+            "{kind:?}: Shift+Tab must never leave nothing focused on the \
+             wizard: {focus_per_press:?}"
+        );
+    }
+}

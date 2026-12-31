@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first, and past the first they return to the last, instead of
   leaving nothing focused.
 
+### Fixed
+
+- Tab now moves between the controls on the model-setup screens.
+
 ### For maintainers
 
 - `snora` is updated to 0.78.
