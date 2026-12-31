@@ -9,8 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `Tab`/`Shift+Tab` now go round: past the last control they return to
+  the first, and past the first they return to the last, instead of
+  leaving nothing focused.
+
 ### For maintainers
 
+- `snora` is updated to 0.78.
 - `store-check` refuses a Store product whose own package identity name
   does not match orbok's (`packaging/windows/AppxManifest.xml`), before
   anything is published. The first 0.33.0 tag's run submitted a draft to

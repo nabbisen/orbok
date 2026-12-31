@@ -1068,7 +1068,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1235,7 +1235,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2884,7 +2884,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3891,7 +3891,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4297,7 +4297,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4663,9 +4663,9 @@ dependencies = [
 
 [[package]]
 name = "snora"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7b32b3144e523d91e2b17c7f1137bc7efd8cc1fb281dffb332bcc1ec8475f79"
+checksum = "d392e346e65602b4a619cefb11d8514cb86bc23ddb8c96093c86a4fa42f74e1d"
 dependencies = [
  "iced",
  "iced_runtime",
@@ -4679,24 +4679,24 @@ dependencies = [
 
 [[package]]
 name = "snora-core"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8dca37806268b2d6c500db8b3091ecd30fd80ca5b9e0b5c4927b97b961c308c"
+checksum = "1541ce8c08a67a8b87dc123428331c4cb12ed600569c63c5246ddd52033d033c"
 dependencies = [
  "lucide-icons",
 ]
 
 [[package]]
 name = "snora-design"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c2ced3bf903e9a93d2a2964c3d8e0ab703856d4aad7e3a9d839886f7e4ec762"
+checksum = "8a20208b394a071bb36ba628e4cd73f893b38d15ad0b63478b4bdb941496046b"
 
 [[package]]
 name = "snora-interaction"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d6647ab123283be3ea95d74bafb68ca8dc7f2a2a35aeb1b62e936c4adcaf7bd"
+checksum = "dd9751e8294e63b1d8a87551d1e4302d5d7354e4a52cbe6e497664dad612846d"
 dependencies = [
  "iced",
  "iced_core",
@@ -4705,9 +4705,9 @@ dependencies = [
 
 [[package]]
 name = "snora-style"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82a2ef9e19b28e58088b8d08957d55002c437579a879761fb4b44f48c6e919d2"
+checksum = "aa884fdddc82ebb7707dc6935ee1932d70d1f80bdd8befa0695582a20f349648"
 dependencies = [
  "iced",
  "snora-design",
@@ -4715,9 +4715,9 @@ dependencies = [
 
 [[package]]
 name = "snora-widgets"
-version = "0.77.0"
+version = "0.78.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83244eb96eb4d56df4a62883d88a8bcd4593cd98f49464dcfb63b1006b32550b"
+checksum = "fa736ba1f2474588bd127c2fb3a610399ddf44d17cda94798053069a6d068385"
 dependencies = [
  "iced",
  "iced_core",
@@ -4967,7 +4967,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6174,7 +6174,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

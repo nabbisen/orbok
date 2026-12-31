@@ -24,7 +24,9 @@ use crate::state::{
 };
 use crate::tests::iced_test_guard;
 use iced::keyboard::{Key, Modifiers, key::Named};
+use iced_test::selector::Candidate;
 use iced_test::simulator;
+use std::sync::{Arc, Mutex};
 
 fn neutral_ctx(active_view: ViewId) -> KeyboardContext {
     KeyboardContext {
@@ -518,3 +520,93 @@ fn tab_is_captured_by_the_view_itself() {
         "Shift+Tab must be captured by `render` too"
     );
 }
+
+// snora 0.78 (Task 164): Tab from the last control now goes to the
+// first, and Shift+Tab from the first goes to the last -- the window
+// is a closed loop, never a dead end. Through snora 0.77 this was not
+// so: one press at either end left nothing focused until the next
+// press restarted the cycle (accessibility.md 2.1.2's "Superseded"
+// note, HANDOFF-066 follow-up). 60 presses is comfortably more than
+// twice any real page's own control count (task151_keyboard_matrix.rs
+// lists well under 30 controls for the busiest page this covers), so a
+// single missed wrap anywhere in the cycle would show up as at least
+// one `false` here. Focus is read live off the real widget tree
+// through `iced_selector`'s `Focusable::is_focused`, not inferred from
+// the `Candidate` list's own order (which only proves an order, not
+// that a press actually landed on it -- see
+// task151_keyboard_matrix.rs's own module comment for that exact
+// distinction).
+#[test]
+fn tab_wraps_without_ever_leaving_nothing_focused() {
+    let _guard = iced_test_guard();
+    let app = OrbokApp::with_state(AppState::default());
+    let mut ui = simulator(app.view());
+
+    let mut focus_per_press = Vec::with_capacity(60);
+    for _ in 0..60 {
+        ui.tap_key(Key::Named(Named::Tab));
+        let found: Arc<Mutex<bool>> = Arc::default();
+        let sink = found.clone();
+        let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+            if let Candidate::Focusable { state, .. } = c
+                && state.is_focused()
+            {
+                *sink.lock().unwrap() = true;
+            }
+            None
+        });
+        focus_per_press.push(*found.lock().unwrap());
+    }
+
+    assert!(
+        focus_per_press.iter().all(|&focused| focused),
+        "Tab must never leave nothing focused (snora 0.78 wraps at the \
+         ends): one `false` per press, 60 presses: {focus_per_press:?}"
+    );
+}
+
+// The same property for Shift+Tab, built by hand the same way
+// `shift_tab_events` is, since `Simulator::tap_key` only sends a plain
+// Tab.
+#[test]
+fn shift_tab_wraps_without_ever_leaving_nothing_focused() {
+    let _guard = iced_test_guard();
+    let app = OrbokApp::with_state(AppState::default());
+    let mut ui = simulator(app.view());
+
+    let mut focus_per_press = Vec::with_capacity(60);
+    for _ in 0..60 {
+        let _ = ui.simulate(shift_tab_events());
+        let found: Arc<Mutex<bool>> = Arc::default();
+        let sink = found.clone();
+        let _ = ui.find(move |c: Candidate<'_>| -> Option<()> {
+            if let Candidate::Focusable { state, .. } = c
+                && state.is_focused()
+            {
+                *sink.lock().unwrap() = true;
+            }
+            None
+        });
+        focus_per_press.push(*found.lock().unwrap());
+    }
+
+    assert!(
+        focus_per_press.iter().all(|&focused| focused),
+        "Shift+Tab must never leave nothing focused (snora 0.78 wraps \
+         at the ends): one `false` per press, 60 presses: {focus_per_press:?}"
+    );
+}
+
+// Task 164 "Do" item 5's second half -- "Tab past the last control ...
+// in one dialog" -- does not apply: orbok has no `snora::dialog`/
+// `snora::sheet`/toast widget anywhere (grepped; the only "Dialog"
+// hits are i18n message-key names, not the widget), so there is no
+// snora-owned dialog-scoped Tab cycle for the migration guide's
+// within-a-dialog wrap claim to apply to. The wizard screens look like
+// dialogs but are not one: `OrbokApp::view` returns them as the bare
+// top-level element when `state.wizard.is_some()` (`shell.rs`), not
+// through `render`'s `AppLayout` wrapper -- confirmed directly: Tab on
+// a wizard screen is `Status::Ignored`, not merely unwrapped, the same
+// under 0.77 and 0.78 alike. That gap pre-dates this task and is not
+// something the snora 0.78 bump touches either way, so it is left
+// alone here.

@@ -362,19 +362,37 @@ or not (see that file's own module comment).
 
 ### 2.1.2 No Keyboard Trap
 
-**Status: Met — re-assessed 2026-11-30 (Task 151).**
+**Status: Met — re-assessed 2026-12-31 (Task 164, snora 0.78).**
 
 Tab traversal reaches real controls, not only the 4 text inputs (2.1.1).
-The no-wrap behaviour this entry originally recorded for
-`snora::keyboard::traverse` (`snora_interaction::sequential_focus`)
-holds unchanged under `render` (2.1.1's "Superseded 2026-12-27" note):
-`render`'s own Tab handling runs `snora_interaction::TabKeys`, which
-`render.rs`'s own source says moves focus "the one `traverse` made" --
-the same operation, so the same contract: Tab at the end of the window
-leaves focus at nothing, until the next Tab restarts from the first
-target. No wrap-trap. `Escape` remains a keyboard-only way out of every
-dialog and the wizard, independent of the Tab cycle. No trap, for either
-mechanism.
+`render`'s own Tab handling runs `snora_interaction::TabKeys`. Through
+snora 0.77 this entry recorded a no-wrap contract: Tab at the end of the
+window left focus at nothing, until the next Tab restarted from the
+first target. **Superseded by snora 0.78 (Task 164):** Tab from the last
+control now goes to the first, and Shift+Tab from the first goes to the
+last -- the window itself is a closed loop, never a dead end, which is
+an even plainer way to meet this criterion than the old run-out-and-
+restart behaviour. Proved against the real main window (`keyboard_reachability.rs::tab_wraps_without_ever_leaving_nothing_focused`/`shift_tab_wraps_without_ever_leaving_nothing_focused`), not inferred from the guide alone.
+
+snora's own guide additionally says the loop stays inside an open
+`snora::dialog`/`snora::sheet`, never escaping to the window behind it --
+orbok has no instance of either widget (confirmed by grep across
+`crates/ui/src`/`crates/app/src`), so that half of the guide's claim
+describes nothing orbok actually renders. orbok's own "dialog" and
+"question" screens are two different shapes, neither a snora
+dialog/sheet: a confirmation banner (`confirm_reset` and friends) is
+rendered inside the same `render`-wrapped tree as the rest of its page
+-- confirmed Tab reaches it (`Status::Captured`), but whether it
+*confines* Tab to just its own controls, the way a real dialog would,
+is not verified here and is not claimed. The wizard screens are a
+third shape again: `OrbokApp::view` returns them directly when
+`state.wizard.is_some()` (`shell.rs`), bypassing `render`/`AppLayout`
+entirely, so Tab is not captured there at all (`Status::Ignored`,
+confirmed directly) -- unchanged by the 0.78 bump either way, since
+there was never a Tab cycle on that screen to wrap. `Escape` remains
+the keyboard-only way *out* of every question and the wizard,
+independent of whatever the Tab key does or does not do on each. No
+trap, for any of these shapes.
 
 ### 2.4.3 Focus Order
 

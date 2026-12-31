@@ -7,7 +7,7 @@ Everything in orbok can be done with the keyboard alone. On macOS, use
 
 | Keys | What it does |
 |---|---|
-| `Tab` / `Shift+Tab` | Move to the next or previous control on the page. |
+| `Tab` / `Shift+Tab` | Move to the next or previous control on the page. Tab past the last control goes to the first; Shift+Tab past the first goes to the last. |
 | `Enter` or `Space` | Press the focused control, the same as a click. |
 | Arrow keys | In a choice (theme, text size, language, search mode, a folder's coverage), move to the next or previous option. An option that is not available is skipped. |
 | `Ctrl+K` | Go to **Search** and put the cursor in the search box. |
