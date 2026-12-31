@@ -2064,3 +2064,85 @@ fn widening_over_an_added_subfolder_combines_them_and_says_so() {
         .unwrap();
     assert!(scans >= 1, "the folder is scanned again");
 }
+
+// ── HANDOFF-039 follow-up: the switch decides, not the settings file ────
+//
+// `router::route`'s `SubmitSearchCompleted` arm used to decide whether to
+// record a search by re-reading the settings file (`load_runtime_
+// settings(...).unwrap_or_default()`), not by asking the switch the
+// person sees. In the narrow window where the switch is turned Off but
+// saving that fails, the switch shows Off while the file still says On --
+// and with the file deciding, the next search was recorded anyway.
+
+#[test]
+fn a_search_is_not_recorded_when_the_switch_is_off_even_though_saving_it_failed() {
+    let temp = tempfile::tempdir().unwrap();
+    let deps = test_deps(temp.path());
+    let settings_path = temp.path().join("settings.json");
+    std::fs::create_dir_all(&settings_path).unwrap();
+    assert!(
+        bootstrap::save_runtime_settings(&deps.runtime, &Default::default()).is_err(),
+        "control: the settings file cannot be written"
+    );
+
+    let mut app = OrbokApp::with_state(AppState::default());
+    backend_actions::toggle_remember_recent_searches(
+        &deps.runtime,
+        &deps.catalog,
+        &mut app.state,
+        false,
+    );
+    assert!(
+        !app.state.remember_recent_searches,
+        "the switch shows Off despite the failed save"
+    );
+    assert_eq!(
+        app.state.notice,
+        Some(orbok_ui::notice::UserNotice::SettingCouldNotBeSaved)
+    );
+
+    let task = route(
+        &mut app,
+        Message::SubmitSearchCompleted {
+            query: "orbokfound".to_string(),
+            outcome: Ok(vec![]),
+        },
+        &deps,
+    );
+    assert_eq!(task.units(), 0, "recording history is synchronous");
+
+    assert!(
+        history::load_history(&deps.catalog).is_empty(),
+        "the switch shows Off, so nothing is recorded -- even though the \
+         settings file on disk still says On"
+    );
+}
+
+#[test]
+fn a_search_is_recorded_when_the_switch_is_on_and_saved() {
+    let temp = tempfile::tempdir().unwrap();
+    let deps = test_deps(temp.path());
+    let mut app = OrbokApp::with_state(AppState::default());
+    backend_actions::toggle_remember_recent_searches(
+        &deps.runtime,
+        &deps.catalog,
+        &mut app.state,
+        true,
+    );
+    assert!(app.state.remember_recent_searches);
+    assert_eq!(app.state.notice, None, "control: the setting saved cleanly");
+
+    let task = route(
+        &mut app,
+        Message::SubmitSearchCompleted {
+            query: "orbokfound".to_string(),
+            outcome: Ok(vec![]),
+        },
+        &deps,
+    );
+    assert_eq!(task.units(), 0, "recording history is synchronous");
+
+    let history = history::load_history(&deps.catalog);
+    assert_eq!(history.len(), 1, "the search is recorded");
+    assert_eq!(history[0].search_text, "orbokfound");
+}

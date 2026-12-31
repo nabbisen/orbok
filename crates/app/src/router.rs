@@ -1007,11 +1007,18 @@ pub(crate) fn route(app: &mut OrbokApp, message: Message, deps: &AppDeps) -> ice
                 Ok(results) => {
                     let count = results.len();
                     app.update(Message::SearchResultsReady(results.clone()));
-                    // RFC-042: record this search if history is on.
+                    // RFC-042: record this search if history is on. What the
+                    // switch shows is what orbok does, for as long as it runs
+                    // (HANDOFF-039 follow-up) -- the file is only how that
+                    // choice survives a restart, so it decides nothing here.
                     let s = bootstrap::load_runtime_settings(&deps.runtime).unwrap_or_default();
+                    let privacy = orbok_core::PrivacySettings {
+                        remember_recent_searches: app.state.remember_recent_searches,
+                        ..s.privacy_settings()
+                    };
                     history::record_search(
                         &deps.catalog,
-                        &s.privacy_settings(),
+                        &privacy,
                         &s.history_settings(),
                         query,
                         &app.state.search_ui.active_filters,

@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files.
 - A file you delete is removed from orbok's search data the next time
   its folder is checked.
+- With "Remember recent searches" off, a search could still be recorded
+  if the setting could not be saved.
 
 ### For maintainers
 
