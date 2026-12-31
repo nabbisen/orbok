@@ -49,8 +49,10 @@ sc_cases() {
   export FAKE_EXIT_CODE=0
   if out=$(sc 2>&1); then ok "a clean answer: passes"; else fail "a clean answer: passes ($out)"; fi
 
-  # (b) a pending submission, keys lowercase: refused.
-  FAKE_RESPONSE_FILE=$(write pending_lower.json '{"id":"app123","pendingapplicationsubmission":{"id":"sub1"}}')
+  # (b) a pending submission, keys lowercase, the identity correct (so this case tests the
+  # pending check on its own, now that the identity is checked first -- Review 351 §2):
+  # refused.
+  FAKE_RESPONSE_FILE=$(write pending_lower.json '{"id":"app123","pendingapplicationsubmission":{"id":"sub1"},"packageidentityname":"nabbisen.orbok"}')
   if out=$(sc 2>&1); then
     fail "a pending submission (lowercase keys): refused ($out)"
   elif grep -qi "pending" <<<"$out"; then
@@ -59,8 +61,8 @@ sc_cases() {
     fail "a pending submission (lowercase keys): refused, but not with a 'pending' message ($out)"
   fi
 
-  # (a2) a pending submission, keys in another case entirely: refused.
-  FAKE_RESPONSE_FILE=$(write pending_upper.json '{"ID":"app123","PENDINGAPPLICATIONSUBMISSION":{"id":"sub1"}}')
+  # (a2) a pending submission, keys in another case entirely, the identity correct: refused.
+  FAKE_RESPONSE_FILE=$(write pending_upper.json '{"ID":"app123","PENDINGAPPLICATIONSUBMISSION":{"id":"sub1"},"PACKAGEIDENTITYNAME":"nabbisen.orbok"}')
   if out=$(sc 2>&1); then
     fail "a pending submission (any case): refused ($out)"
   elif grep -qi "pending" <<<"$out"; then
@@ -118,6 +120,18 @@ Signing in...
     fail "a product whose identity is another app's: refused, but did not name both identities ($out)"
   fi
 
+  # (h2) Review 351 §2: another app's identity AND a pending submission: refused with the
+  # identity message, never the "pending" one -- the operator must not be told to finish or
+  # delete a draft that belongs to another app's product, not orbok's.
+  FAKE_RESPONSE_FILE=$(write wrong_identity_pending.json '{"Id":"app123","PendingApplicationSubmission":{"id":"sub1"},"PackageIdentityName":"nabbisen.omriss","Marker":"SC_TEST_MARKER_wrong_identity_pending"}')
+  if out=$(sc 2>&1); then
+    fail "another app's identity with a pending submission: refused ($out)"
+  elif grep -qi "nabbisen.omriss" <<<"$out" && grep -qi "nabbisen.orbok" <<<"$out" && ! grep -qi "pending" <<<"$out"; then
+    ok "another app's identity with a pending submission: refused, with the identity message, never 'pending'"
+  else
+    fail "another app's identity with a pending submission: refused, but not with the identity message alone ($out)"
+  fi
+
   # (i) the identity key absent entirely: refused.
   FAKE_RESPONSE_FILE=$(write no_identity.json '{"Id":"app123","PendingApplicationSubmission":null,"Marker":"SC_TEST_MARKER_no_identity"}')
   if out=$(sc 2>&1); then fail "the identity key is absent: refused ($out)"; else ok "the identity key is absent: refused"; fi
@@ -131,7 +145,7 @@ Signing in...
   # (g) the whole answer is never printed, across every case above.
   all_out=""
   for f in clean.json pending_lower.json pending_upper.json no_id.json not_json.txt a_list.json banner.json \
-           wrong_identity.json no_identity.json right_identity.json; do
+           wrong_identity.json wrong_identity_pending.json no_identity.json right_identity.json; do
     FAKE_RESPONSE_FILE="$tmp/$f"
     all_out="$all_out
 $(sc 2>&1)"
@@ -206,6 +220,23 @@ mutate_sc "a banner line is not skipped" "t=t.replace('re.search(r\"^[ \\\\t]*([
 mutate_sc "the refusal exit code is not checked" "t=t.replace('if [ \$rc -ne 0 ]; then\n','if false; then\n')"
 mutate_sc "the raw answer is echoed on a refusal" "t=t.replace('die \"msstore apps get was refused','echo \"\$out\"\n  die \"msstore apps get was refused')"
 mutate_sc "the identity comparison is removed" "t=t.replace('if not got or got != want:\n','if False:\n')"
+mutate_sc "the pending check runs before the identity check (Review 351 §2)" "t=t.replace('''got = keys.get(\"packageidentityname\")
+got = got if isinstance(got, str) else \"\"
+want = os.environ.get(\"STORE_CHECK_EXPECTED_IDENTITY\", \"\")
+if not got or got != want:
+    print(f\"STORE_PRODUCT_ID answers for packageIdentityName {got!r}, not orbok (expected \"
+          f\"{want!r} from packaging/windows/AppxManifest.xml) -- STORE_PRODUCT_ID may name a different app product\")
+    sys.exit(5)
+if keys.get(\"pendingapplicationsubmission\") not in (None, \"\", {}, []):
+    sys.exit(4)''', '''if keys.get(\"pendingapplicationsubmission\") not in (None, \"\", {}, []):
+    sys.exit(4)
+got = keys.get(\"packageidentityname\")
+got = got if isinstance(got, str) else \"\"
+want = os.environ.get(\"STORE_CHECK_EXPECTED_IDENTITY\", \"\")
+if not got or got != want:
+    print(f\"STORE_PRODUCT_ID answers for packageIdentityName {got!r}, not orbok (expected \"
+          f\"{want!r} from packaging/windows/AppxManifest.xml) -- STORE_PRODUCT_ID may name a different app product\")
+    sys.exit(5)''')"
 fi
 
 if [ "$fails" -eq 0 ]; then

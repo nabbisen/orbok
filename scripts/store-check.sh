@@ -65,9 +65,13 @@ expected_identity() {
 }
 
 # Reads the application's JSON on stdin. Exit 0: it answers for orbok's own product, nothing
-# is pending. 3: not an application. 4: a submission is pending. 5: the product's own
-# packageIdentityName does not match $1 (or is absent) -- STORE_PRODUCT_ID names a different
-# app's product. On 5, the mismatch (both names, never the product ID) is on stdout.
+# is pending. 3: not an application. 5: the product's own packageIdentityName does not match
+# $1 (or is absent) -- STORE_PRODUCT_ID names a different app's product. 4: a submission is
+# pending. The identity is checked before the pending submission, so a wrong STORE_PRODUCT_ID
+# on another app's product with a pending draft is reported as 5, never 4: the operator must
+# not be told to "finish or delete" a draft that is not orbok's own (Review 351 §2 -- a fake
+# `apps get` answer for omriss's product with a pending draft was reported as our own pending
+# submission). On 5, the mismatch (both names, never the product ID) is on stdout.
 read_app() {
   STORE_CHECK_EXPECTED_IDENTITY="$1" "$py" -I -c '
 import json, os, re, sys
@@ -87,8 +91,6 @@ if not isinstance(app, dict):
 keys = {str(k).lower(): v for k, v in app.items()}
 if "id" not in keys:
     sys.exit(3)
-if keys.get("pendingapplicationsubmission") not in (None, "", {}, []):
-    sys.exit(4)
 got = keys.get("packageidentityname")
 got = got if isinstance(got, str) else ""
 want = os.environ.get("STORE_CHECK_EXPECTED_IDENTITY", "")
@@ -96,6 +98,8 @@ if not got or got != want:
     print(f"STORE_PRODUCT_ID answers for packageIdentityName {got!r}, not orbok (expected "
           f"{want!r} from packaging/windows/AppxManifest.xml) -- STORE_PRODUCT_ID may name a different app product")
     sys.exit(5)
+if keys.get("pendingapplicationsubmission") not in (None, "", {}, []):
+    sys.exit(4)
 '
 }
 
