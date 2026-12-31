@@ -103,3 +103,46 @@ Nothing here needs a local build. Write scripts and run their tests locally only
 - [ ] The structural test and its mutations in CI.
 - [ ] Docs as §4.
 - [ ] §5's proofs, in a review request.
+
+## Update 2026-12-31: the Store check confirms whose product it is
+
+**What happened.** The first real tag (0.33.0, run `52776253851`) published
+the GitHub Release and the crates. It then submitted to the Store under a
+`STORE_PRODUCT_ID` that belonged to **another app** (omriss). `store-check.sh
+app` passed, because it checks only that the product answers and that no
+submission is pending. `msstore publish --noCommit` then created a draft on
+that other product, uploaded orbok's MSIX into it, and wrote orbok's notes
+into its listings. Only the Store's own commit-time check refused it
+(`Invalid package identity name: nabbisen.orbok (expected:
+nabbisen.omriss)`). Nothing went live, but by then a draft existed on
+another app's product. RFC-068 §3.6 requires every check that can fail to
+run before the first public step. This one could fail, and it did not run.
+
+**Do:**
+
+1. **`store-check.sh app` refuses a product that is not orbok's.**
+   - Read the package identity name from the application JSON that
+     `msstore apps get` already prints. Confirm the key against the pinned
+     msstore-cli's own source, as was done for `PendingApplicationSubmission`;
+     the Partner Center application resource calls it `packageIdentityName`.
+   - Compare it with `Identity/@Name` in `packaging/windows/AppxManifest.xml`.
+     Read it from the file, so the two can never disagree.
+   - On a mismatch, or if the key is missing, exit non-zero with a message
+     naming both values. The product ID itself is a secret: never print it.
+   - Because `store-check` runs before `release`, a wrong ID now stops the
+     release before anything is published.
+2. **`store-check.test.sh`:** add a fake `apps get` answer whose identity is
+   another app's, and check that it is refused. Add one with the key absent,
+   also refused. Add one whose identity is `nabbisen.orbok`, accepted.
+   **Mutation:** remove the comparison; the other-app case must fail.
+   Restore the file byte-identical.
+3. **`check-release-workflow.py`:** the existing `store-check-overreach` rule
+   limits what `store-check` may run. Make sure the identity comparison
+   stays allowed under it (it is a read), and add a case if the rule needs
+   to change.
+4. **Docs:** in `docs/src/maintainers/release_readiness.md`, add the
+   identity check to the Store row.
+
+**Done when:** CI is green; the mutation is observed and restored; there is
+a review request in `.git-exclude/review-request/`. Nothing here needs a
+local cargo build.

@@ -77,7 +77,7 @@ first release that carried the work.
 | 066 | HANDOFF-066-easy-to-read-easy-to-use | text to ×2.0, 7:1, 44 px controls, keyboard reach | landed 0.31.0 and 0.32.0 (RFC closed) |
 | 066 | HANDOFF-066-follow-up-snora-0.74 | snora 0.69 → 0.77, choices back to `radio_group` with arrow keys, legible disabled controls, "Follow system" with more contrast | landed 0.33.0 |
 | 067 | HANDOFF-067-dependency-licences-and-sources | `deny.toml`, the CI step, a self-test that a GPL/LGPL-only crate is rejected | landed 0.32.0 (RFC closed 2026-12-30) |
-| 068 | HANDOFF-068-one-tag-publishes-everywhere | `release.yml`: one pushed tag checks, then publishes the GitHub Release, the crates and the Store submission; a manual run is a dry run | landed 0.33.0; RFC criteria 4–5 wait for the first tag |
+| 068 | HANDOFF-068-one-tag-publishes-everywhere | `release.yml`: one pushed tag checks, then publishes the GitHub Release, the crates and the Store submission; a manual run is a dry run | landed 0.33.0; first tag 2026-12-30 published the Release and crates, the Store step failed on a wrong product ID; **open: update 2026-12-31** (the Store check confirms whose product it is) |
 
 Handoffs for RFC-010 to RFC-031 predate this directory; their RFCs carry
 their own implementation notes.
