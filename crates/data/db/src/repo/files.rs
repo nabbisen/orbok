@@ -322,10 +322,21 @@ impl<'a> FileRepository<'a> {
     /// "not seen by this scan" is `seen_generation < generation`. Before it was
     /// `last_seen_at < <scan start>`, two clock readings compared as text, which
     /// a clock stepping backwards (or trailing-zero-trimmed fractions) got wrong.
+    ///
+    /// **Only a complete listing confirms a file gone (RFC-037 §19a rule 5,
+    /// Review 356).** `protected_prefixes` names every directory `Scanner::scan`
+    /// could not fully list this generation (its own `read_dir` failed, or its
+    /// entry iterator broke off partway). A candidate under one of them was
+    /// never actually seen one way or the other -- it keeps its current status,
+    /// exactly as if this scan had not reached it, rather than erasure mistaking
+    /// "not listed" for "confirmed gone". Compared by path component
+    /// (`Path::starts_with`), not by string prefix: `/a/b` must not protect
+    /// `/a/bc`.
     pub fn mark_missing_unseen(
         &self,
         source_id: &SourceId,
         generation: i64,
+        protected_prefixes: &[String],
     ) -> OrbokResult<Vec<String>> {
         let mut conn = self.catalog.lock();
         let tx = conn
@@ -333,7 +344,7 @@ impl<'a> FileRepository<'a> {
             .map_err(db_err)?;
         let condition =
             "source_id = ?1 AND seen_generation < ?2 AND file_status NOT IN ('missing', 'deleted')";
-        let paths: Vec<String> = {
+        let candidates: Vec<String> = {
             let mut stmt = tx
                 .prepare(&format!(
                     "SELECT canonical_path FROM files WHERE {condition}"
@@ -344,13 +355,35 @@ impl<'a> FileRepository<'a> {
                 .collect::<Result<_, _>>()
                 .map_err(db_err)?
         };
-        tx.execute(
-            &format!("UPDATE files SET file_status = 'missing', updated_at = ?3 WHERE {condition}"),
-            params![source_id.as_str(), generation, now_iso8601()],
-        )
-        .map_err(db_err)?;
+        let newly_missing: Vec<String> = candidates
+            .into_iter()
+            .filter(|path| {
+                !protected_prefixes.iter().any(|prefix| {
+                    std::path::Path::new(path).starts_with(std::path::Path::new(prefix))
+                })
+            })
+            .collect();
+        if !newly_missing.is_empty() {
+            let source_id_str = source_id.as_str().to_string();
+            let now = now_iso8601();
+            let placeholders: String = (0..newly_missing.len())
+                .map(|i| format!("?{}", i + 3))
+                .collect::<Vec<_>>()
+                .join(",");
+            let sql = format!(
+                "UPDATE files SET file_status = 'missing', updated_at = ?2 \
+                 WHERE source_id = ?1 AND canonical_path IN ({placeholders})"
+            );
+            let mut binds: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(newly_missing.len() + 2);
+            binds.push(&source_id_str);
+            binds.push(&now);
+            for p in &newly_missing {
+                binds.push(p);
+            }
+            tx.execute(&sql, binds.as_slice()).map_err(db_err)?;
+        }
         tx.commit().map_err(db_err)?;
-        Ok(paths)
+        Ok(newly_missing)
     }
 
     /// Status counts for one source (Indexing/Sources view summaries).

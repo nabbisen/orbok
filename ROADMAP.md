@@ -101,7 +101,7 @@ Found by the documentation audit of 2026-12-30 unless noted.
 | # | Defect | Instrument |
 |---|---|---|
 | 1 | **Remove folder leaves the folder's extracted text** in `orbok-cache.sqlite3` (`bootstrap::remove_source` touches only the catalog), while its confirmation says orbok removes what it prepared. Fixed on `main` (`ee05bb7`, Review 356), ships in the next release. | HANDOFF-059 follow-up §1 |
-| 2 | **A deleted file's prepared data is kept forever** (chunks, both keyword indexes, vectors, extracted text) until Reset. The retention rule RFC-059 routed to RFC-037 was never written; it is now RFC-037 Amendment 2. Erasure built (`ee05bb7`); **open:** an unreadable subfolder must protect what is below it before this ships (HANDOFF-059 follow-up, update 2026-12-31; RFC-037 §19a rules 5–6). | HANDOFF-059 follow-up §2 |
+| 2 | **A deleted file's prepared data is kept forever** (chunks, both keyword indexes, vectors, extracted text) until Reset. The retention rule RFC-059 routed to RFC-037 was never written; it is now RFC-037 Amendment 2. Erasure built (`ee05bb7`); the unreadable-subfolder protection RFC-037 §19a rules 5–7 require is fixed on `main`, ships in the next release. | HANDOFF-059 follow-up §2 |
 | 3 | **"Remember recent searches" Off can still record a search** when the setting could not be saved: each search re-reads the file instead of following the switch. Fixed on `main` (`f46ca02`, Review 356), ships in the next release. | HANDOFF-039 follow-up |
 | 4 | **e5 is used without its `query: ` / `passage: ` prefixes** on both the search and the indexing path. Found by the 2026-09-01 audit and recorded only here until now. | HANDOFF-012 follow-up |
 | 5 | **Every model is registered as `multilingual-e5-small`/`v1`**, so a different model chosen from the person's own files shares the old vectors' identity; RFC-012 criterion 5 (stale on model change) has no production caller. | HANDOFF-012 follow-up |
@@ -201,7 +201,7 @@ Its blockers, and where each ended:
 | # | Blocker | Closed by |
 |---|---|---|
 | 1 | Registered folders were never re-scanned Fixed on `main` (`ee05bb7`, Review 356), ships in the next release. | Task 035 (RFC-037), 0.25.0 |
-| 2 | Reset did not erase the trigram index or the extraction cache Erasure built (`ee05bb7`); **open:** an unreadable subfolder must protect what is below it before this ships (HANDOFF-059 follow-up, update 2026-12-31; RFC-037 §19a rules 5–6). | RFC-059, 0.25.0 |
+| 2 | Reset did not erase the trigram index or the extraction cache. Erasure built (`ee05bb7`); the unreadable-subfolder protection RFC-037 §19a rules 5–7 require is fixed on `main`, ships in the next release. | RFC-059, 0.25.0 |
 | 3 | Japanese results ranked worst-first; PDF/DOCX/HTML snippets read the wrong bytes Fixed on `main` (`f46ca02`, Review 356), ships in the next release. | Task 034 (ranking); RFC-060 (snippets), 0.26.0 |
 | 3a | PDF extraction returned nothing (object ids passed as page numbers) | RFC-060 Amendment 1 §4a.1, 0.25.0 |
 | 4 | The benchmark could not see the model being built on every search | Production: RFC-061 Slices 4–5 (one model per process, search off the GUI thread), 0.25.0. **The bench itself: still open** (RFC-048) |

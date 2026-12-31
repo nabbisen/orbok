@@ -94,6 +94,12 @@ impl<'a> Scanner<'a> {
         let chunks = ChunkRepository::new(self.catalog);
 
         let mut stack = vec![root.clone()];
+        // RFC-037 §19a rule 5 (Review 356): only a complete listing confirms a
+        // file gone. Every directory this scan could not fully list -- its own
+        // `read_dir` failed, or its entry iterator broke off partway -- goes
+        // here, so `mark_missing_unseen` can tell "not listed" from "confirmed
+        // gone" and leave what it never actually looked at alone.
+        let mut protected: Vec<PathBuf> = Vec::new();
         'walk: while let Some(dir) = stack.pop() {
             if cancel.load(Ordering::Relaxed) {
                 summary.canceled = true;
@@ -103,10 +109,12 @@ impl<'a> Scanner<'a> {
                 Ok(entries) => entries,
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                     summary.permission_denied_files += 1;
+                    protected.push(dir.clone());
                     continue;
                 }
                 Err(_) => {
                     summary.failed_files += 1;
+                    protected.push(dir.clone());
                     continue;
                 }
             };
@@ -116,14 +124,23 @@ impl<'a> Scanner<'a> {
                     break 'walk;
                 }
                 let Ok(entry) = entry else {
+                    // The iterator itself broke off: trusting the rest of this
+                    // listing would risk the same "not listed" vs "confirmed
+                    // gone" mistake, so the whole directory is protected and
+                    // this entry loop stops here (`stack` still has the rest
+                    // of the walk).
                     summary.failed_files += 1;
-                    continue;
+                    protected.push(dir.clone());
+                    break;
                 };
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().into_owned();
 
                 let Ok(file_type) = entry.file_type() else {
+                    // The listing itself produced this entry -- it is seen,
+                    // just unreadable; it never becomes missing (rule 2).
                     summary.failed_files += 1;
+                    self.upsert_status_only(&source, &files, &path, FileStatus::Failed)?;
                     continue;
                 };
                 if skip_component(&policy, &source, &name, &entry) {
@@ -174,7 +191,12 @@ impl<'a> Scanner<'a> {
         }
 
         if !summary.canceled {
-            let newly_missing = files.mark_missing_unseen(&source.source_id, generation)?;
+            let protected_prefixes: Vec<String> = protected
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            let newly_missing =
+                files.mark_missing_unseen(&source.source_id, generation, &protected_prefixes)?;
             summary.missing_files = newly_missing.len() as u64;
             // RFC-037 §19a (HANDOFF-059 follow-up §2): erase everything
             // prepared from these files in the same pass -- see
@@ -253,7 +275,14 @@ impl<'a> Scanner<'a> {
                 self.upsert_status_only(source, files, path, FileStatus::PermissionDenied)?;
                 return Ok(());
             }
-            Err(e) => return Err(e.into()),
+            Err(_) => {
+                // RFC-037 §19a rule 2 (Review 356): the directory listing
+                // already showed this file -- it is seen, even though reading
+                // its metadata failed outright; it never becomes missing.
+                summary.failed_files += 1;
+                self.upsert_status_only(source, files, path, FileStatus::Failed)?;
+                return Ok(());
+            }
         };
         if !policy.size_allowed(metadata.len()) {
             // Over limit: skipped, not cataloged (RFC-004 §10); and anything
@@ -278,8 +307,34 @@ impl<'a> Scanner<'a> {
                 // before "indexed", RFC-004 §9.2).
                 let mut observed = observed;
                 let status = if supported {
-                    observed.content_hash = Some(sha256_file(path)?);
-                    FileStatus::Discovered
+                    match sha256_file(path) {
+                        Ok(hash) => {
+                            observed.content_hash = Some(hash);
+                            FileStatus::Discovered
+                        }
+                        // RFC-037 §19a rule 2 (Review 356): the directory
+                        // listing already showed this file -- a read
+                        // failure records a status for it, the same as an
+                        // already-cataloged file's would; it is never
+                        // silently left out of the catalog.
+                        Err(orbok_core::OrbokError::Io(e))
+                            if e.kind() == std::io::ErrorKind::PermissionDenied =>
+                        {
+                            summary.permission_denied_files += 1;
+                            self.upsert_status_only(
+                                source,
+                                files,
+                                path,
+                                FileStatus::PermissionDenied,
+                            )?;
+                            return Ok(());
+                        }
+                        Err(_) => {
+                            summary.failed_files += 1;
+                            self.upsert_status_only(source, files, path, FileStatus::Failed)?;
+                            return Ok(());
+                        }
+                    }
                 } else {
                     summary.unsupported_files += 1;
                     FileStatus::Unsupported
@@ -359,7 +414,17 @@ impl<'a> Scanner<'a> {
                 }
                 // Metadata changed (or forced): confirm with hash.
                 let mut observed = observed;
-                let new_hash = sha256_file(path)?;
+                let new_hash = match sha256_file(path) {
+                    Ok(h) => h,
+                    Err(_) => {
+                        // RFC-037 §19a rule 2 (Review 356): listed, and
+                        // already cataloged -- a failed read never erases
+                        // what was already prepared for it.
+                        summary.failed_files += 1;
+                        self.upsert_status_only(source, files, path, FileStatus::Failed)?;
+                        return Ok(());
+                    }
+                };
                 if record.content_hash.as_deref() == Some(new_hash.as_str()) {
                     if was_missing {
                         files.update_observed(

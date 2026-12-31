@@ -61,6 +61,9 @@ Safe cleanup **never** deletes your source files or source registrations.
   checks as **Folder not found** instead: nothing of what it already
   prepared is touched, missing or otherwise, until the folder is
   reachable again.
+- **A folder orbok can open but not read** (a permission changed on it,
+  for instance) keeps everything under it exactly as it was, prepared
+  text included, until orbok can read it again.
 
 ## Reset saved app data
 

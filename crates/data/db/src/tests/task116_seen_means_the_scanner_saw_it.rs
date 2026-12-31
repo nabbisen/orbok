@@ -61,7 +61,9 @@ fn a_pipeline_status_write_does_not_count_as_seen() {
     // The chunk worker finishes for this file while the scan is running.
     files.set_status(&file_id, FileStatus::NoTextFound).unwrap();
     // The scan ends without having seen the file (it is gone from the disk).
-    let missing = files.mark_missing_unseen(&source_id, generation).unwrap();
+    let missing = files
+        .mark_missing_unseen(&source_id, generation, &[])
+        .unwrap();
 
     assert_eq!(missing, vec!["/d/a.pdf".to_string()]);
     assert_eq!(status(&catalog, &file_id), FileStatus::Missing);
@@ -83,7 +85,7 @@ fn the_scanners_status_only_write_counts_as_seen() {
 
     assert!(
         files
-            .mark_missing_unseen(&source_id, generation)
+            .mark_missing_unseen(&source_id, generation, &[])
             .unwrap()
             .is_empty()
     );

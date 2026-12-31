@@ -67,7 +67,7 @@ first release that carried the work.
 | 058 | HANDOFF-058-verifying-the-wired-application | the end-to-end reachability test, the benchmark's timing boundary, the release gate | landed 0.25.0; RFC-058 still open (criterion 4's sample count, see HANDOFF-048's update) |
 | 059 | HANDOFF-059-erasure-completeness-and-cache-lifetime | Reset and Remove folder erase both keyword indexes; the extraction cache gets an on-demand erase | landed 0.25.0 |
 | 059 | HANDOFF-059-slice6-idle-time-cache-bound | Slice 6: the extraction-cache size bound, enforced when indexing goes idle | landed 0.25.0 |
-| 059 | HANDOFF-059-follow-up-what-orbok-keeps | Remove folder also empties the extraction cache; a file a scan confirms gone leaves nothing derived behind (RFC-037 Amendment 2, criterion 11) | §1 and §2 landed (`ee05bb7`, Review 356); **open: update 2026-12-31** (only a complete listing confirms a file gone) |
+| 059 | HANDOFF-059-follow-up-what-orbok-keeps | Remove folder also empties the extraction cache; a file a scan confirms gone leaves nothing derived behind (RFC-037 Amendment 2, criterion 11) | landed, ships in the next release (`ee05bb7` plus the update of 2026-12-31) |
 | 060 | HANDOFF-060-slice1-pdf-extraction-and-location-quality | Slice 1: PDF extraction by page number, and chunk location quality | landed 0.25.0 |
 | 060 | HANDOFF-060-slices2-5-wiring-snippets-and-the-guard | source status at the query layer, snippets by location kind, the search request struct, the path guard | landed 0.26.0 |
 | 061 | HANDOFF-061-catalog-access-and-application-boundary | one shared catalog, one model per process, failures surfaced | landed 0.25.0; RFC-061 still open (criteria 1, 2, 5 untested; 6 is the bench, see HANDOFF-048) |

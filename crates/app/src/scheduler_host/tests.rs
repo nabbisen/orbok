@@ -3807,6 +3807,153 @@ async fn a_missing_file_s_prepared_data_is_erased_and_restored_from_scratch() {
     assert_eq!(cached_extractions(&context, &catalog, &a), 1);
 }
 
+/// RFC-037 §19a rules 5-7 (Review 356): an unreadable subfolder protects
+/// everything below it, exactly as the whole root being unreadable does --
+/// its chunk, both FTS tables' rows, its vector and its cached text all
+/// stay, and its term is still found, because the scan never actually
+/// listed it this time (`Scanner::scan`'s own `read_dir(&dir)` failing adds
+/// `dir` to its `protected` set before `mark_missing_unseen` ever runs).
+/// Readable again, nothing below it needed preparing again: no new
+/// `Extract` job is queued for a file nothing about it ever called into
+/// question.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_unreadable_subfolder_protects_everything_below_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let context = test_context(temp.path());
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+    let docs = temp.path().canonicalize().unwrap().join("docs");
+    write_doc(&docs, "top.md");
+    write_doc(&docs, "locked/inside.md");
+    let (f, _) = bootstrap::add_source_expect_added(&catalog, &docs.to_string_lossy()).unwrap();
+    bootstrap::scan_and_index_source(&catalog, &f.source_id).unwrap();
+    let model_id = register_mock_model(&catalog, "mock");
+    run_host_until(&context, &model_id, "both files prepared", || {
+        indexed_count(&catalog) == 2
+            && chunks_without_embedding(&catalog, &model_id) == 0
+            && nothing_unfinished(&catalog)
+    })
+    .await;
+    let inside = native_path(&docs, "locked/inside.md");
+    let locked_dir = native_path(&docs, "locked");
+    assert_eq!(
+        cached_extractions(&context, &catalog, &inside),
+        1,
+        "baseline"
+    );
+    let extract_jobs_before = count_where(
+        &catalog,
+        "SELECT COUNT(*) FROM index_jobs WHERE job_type = 'extract'",
+    );
+    let chunks_before = count_where(
+        &catalog,
+        "SELECT COUNT(*) FROM chunks c JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%inside.md'",
+    );
+    let embeddings_before = count_where(
+        &catalog,
+        "SELECT COUNT(*) FROM embeddings e JOIN chunks c ON c.chunk_id = e.chunk_id \
+         JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%inside.md'",
+    );
+    assert!(chunks_before > 0, "control: inside.md produced chunks");
+    assert_eq!(
+        embeddings_before, chunks_before,
+        "control: every chunk has its vector"
+    );
+
+    std::fs::set_permissions(&locked_dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = std::fs::read_dir(&locked_dir).is_ok();
+    if readable_anyway {
+        std::fs::set_permissions(&locked_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: a mode-000 directory is readable (running as root)");
+        return;
+    }
+    struct RestorePerms(std::path::PathBuf);
+    impl Drop for RestorePerms {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    let restore = RestorePerms(locked_dir.clone());
+
+    bootstrap::check_and_refresh_source(&catalog, &f.source_id).unwrap();
+    run_host_until(
+        &context,
+        &model_id,
+        "scan finished with the subfolder unreadable",
+        || nothing_unfinished(&catalog),
+    )
+    .await;
+
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM files WHERE file_status = 'missing'"
+        ),
+        0,
+        "nothing below the unreadable subfolder is marked missing"
+    );
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunks c JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%inside.md'"
+        ),
+        chunks_before,
+        "its chunks are untouched"
+    );
+    assert!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunk_fts WHERE chunk_fts MATCH 'insideword'"
+        ) > 0,
+        "its chunk_fts row is untouched, queried directly"
+    );
+    assert!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM chunk_fts_trigram WHERE chunk_fts_trigram MATCH 'insideword'"
+        ) > 0,
+        "its chunk_fts_trigram row is untouched, queried directly"
+    );
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM embeddings e JOIN chunks c ON c.chunk_id = e.chunk_id \
+             JOIN files f ON f.file_id = c.file_id WHERE f.canonical_path LIKE '%inside.md'"
+        ),
+        embeddings_before,
+        "its vectors are untouched"
+    );
+    assert_eq!(
+        found_paths(&catalog, "insideword", None),
+        ["inside.md"],
+        "still found"
+    );
+
+    // `cached_extractions` stats the real file to check freshness, which a
+    // locked `locked_dir` itself refuses -- restore first, then confirm the
+    // cache entry is still exactly the one from before, never evicted.
+    drop(restore);
+    assert_eq!(
+        cached_extractions(&context, &catalog, &inside),
+        1,
+        "its cached text was never evicted while the subfolder was locked"
+    );
+    bootstrap::check_and_refresh_source(&catalog, &f.source_id).unwrap();
+    run_host_until(&context, &model_id, "readable again", || {
+        nothing_unfinished(&catalog)
+    })
+    .await;
+    assert_eq!(
+        count_where(
+            &catalog,
+            "SELECT COUNT(*) FROM index_jobs WHERE job_type = 'extract'"
+        ),
+        extract_jobs_before,
+        "nothing below it needed preparing again"
+    );
+}
+
 // ── Task 120: what orbok skips is precise ───────────────────────────────
 
 /// §2.5: a profile from before Task 120 holds prepared files under a folder

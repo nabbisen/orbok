@@ -389,7 +389,7 @@ fn erasure_invariant_holds_after_all_six_operations() {
         .begin_scan(&source_id)
         .unwrap();
     let newly_missing = FileRepository::new(&catalog)
-        .mark_missing_unseen(&source_id, generation)
+        .mark_missing_unseen(&source_id, generation, &[])
         .unwrap();
     assert_eq!(
         newly_missing.len(),

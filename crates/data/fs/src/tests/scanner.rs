@@ -562,3 +562,198 @@ fn change_storm_of_several_thousand_files_scans_promptly_and_queues_everything()
          concurrency (RFC-036 §10.3)"
     );
 }
+
+// ── RFC-037 §19a rules 5-7 (Review 356): only a complete listing confirms
+// a file gone ─────────────────────────────────────────────────────────
+
+/// Rule 2: a file the listing shows but cannot itself be read (`chmod 000`
+/// on the file, not its folder) is seen -- it shows the permission status,
+/// never `missing`, and nothing prepared from an earlier scan is touched.
+/// Skipped when the process can still read a mode-000 file (running as
+/// root), so a root CI container cannot produce a false pass.
+#[cfg(unix)]
+#[test]
+fn a_listed_file_that_cannot_be_read_is_not_marked_missing() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("a.md");
+    fs::write(&path, "content").unwrap();
+
+    // `stat` (so `metadata()`, and the scanner's own fast unchanged-metadata
+    // check) needs no permission bits on the file itself, only on its
+    // ancestor directories -- only actually opening it to read fails. A
+    // file never scanned before always reads it once, to compute its first
+    // hash, so this has to be its first scan.
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = std::fs::metadata(&path).is_ok() && fs::read(&path).is_ok();
+    if readable_anyway {
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        eprintln!("skipped: a mode-000 file is readable (running as root)");
+        return;
+    }
+    struct RestorePerms(std::path::PathBuf);
+    impl Drop for RestorePerms {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o644));
+        }
+    }
+    let _restore = RestorePerms(path.clone());
+
+    let catalog = Catalog::open_in_memory().unwrap();
+    let source = register_dir_source(&catalog, root.path());
+    let summary = scan(&catalog, &source.source_id);
+    assert_eq!(
+        summary.missing_files, 0,
+        "a listed file never becomes missing"
+    );
+
+    let canonical_root = fs::canonicalize(root.path()).unwrap();
+    let key = canonical_root.join("a.md");
+    let files = FileRepository::new(&catalog);
+    let rec = files
+        .get_by_path(&source.source_id, &key.to_string_lossy())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        rec.file_status,
+        FileStatus::PermissionDenied,
+        "it shows the permission status, not missing"
+    );
+}
+
+/// Component boundary: an unreadable `a` must not protect a deleted file in
+/// a sibling whose name merely starts with the same characters (`ab`) --
+/// path components, not a string prefix. Skipped when the process can
+/// still read a mode-000 directory (running as root).
+#[cfg(unix)]
+#[test]
+fn an_unreadable_folder_does_not_protect_a_sibling_whose_name_is_a_string_prefix_match() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("a")).unwrap();
+    fs::create_dir_all(root.path().join("ab")).unwrap();
+    fs::write(root.path().join("a").join("inside.md"), "content").unwrap();
+    let deleted = root.path().join("ab").join("gone.md");
+    fs::write(&deleted, "content").unwrap();
+
+    let catalog = Catalog::open_in_memory().unwrap();
+    let source = register_dir_source(&catalog, root.path());
+    scan(&catalog, &source.source_id);
+    let files = FileRepository::new(&catalog);
+    let canonical_root = fs::canonicalize(root.path()).unwrap();
+    // The scanner alone never reaches `Indexed`; set it directly (as this
+    // file's own stale-detection tests already do) to stand in for a file
+    // the pipeline had already finished preparing.
+    let inside_id = files
+        .get_by_path(
+            &source.source_id,
+            &canonical_root.join("a/inside.md").to_string_lossy(),
+        )
+        .unwrap()
+        .unwrap()
+        .file_id;
+    files.set_status(&inside_id, FileStatus::Indexed).unwrap();
+
+    let locked_dir = root.path().join("a");
+    std::fs::set_permissions(&locked_dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = std::fs::read_dir(&locked_dir).is_ok();
+    if readable_anyway {
+        std::fs::set_permissions(&locked_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: a mode-000 directory is readable (running as root)");
+        return;
+    }
+    struct RestorePerms(std::path::PathBuf);
+    impl Drop for RestorePerms {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    let _restore = RestorePerms(locked_dir.clone());
+
+    fs::remove_file(&deleted).unwrap();
+    let summary = scan(&catalog, &source.source_id);
+
+    assert_eq!(
+        files
+            .get_by_path(
+                &source.source_id,
+                &canonical_root.join("a/inside.md").to_string_lossy()
+            )
+            .unwrap()
+            .unwrap()
+            .file_status,
+        FileStatus::Indexed,
+        "the unreadable folder's own file keeps its status, untouched"
+    );
+    assert_eq!(
+        files
+            .get_by_path(
+                &source.source_id,
+                &canonical_root.join("ab/gone.md").to_string_lossy()
+            )
+            .unwrap()
+            .unwrap()
+            .file_status,
+        FileStatus::Missing,
+        "a string-prefix-matching sibling is not protected: its deleted file is confirmed gone"
+    );
+    assert_eq!(
+        summary.missing_files, 1,
+        "exactly the one genuinely deleted file is marked missing"
+    );
+    assert_eq!(
+        summary.erased_files, 1,
+        "what was prepared from it is erased in the same pass"
+    );
+}
+
+/// Rule 7: an empty folder that can still be listed is a complete answer --
+/// every file that was in it is confirmed gone, not protected as if the
+/// listing itself had failed, and the folder is not reported as
+/// unreachable.
+#[test]
+fn an_emptied_but_still_listable_folder_erases_everything_that_was_in_it() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["a.md", "b.md"] {
+        fs::write(root.path().join(name), "content").unwrap();
+    }
+
+    let catalog = Catalog::open_in_memory().unwrap();
+    let source = register_dir_source(&catalog, root.path());
+    let first = scan(&catalog, &source.source_id);
+    assert_eq!(first.new_files, 2, "control: both files prepared");
+
+    fs::remove_file(root.path().join("a.md")).unwrap();
+    fs::remove_file(root.path().join("b.md")).unwrap();
+    assert!(
+        fs::read_dir(root.path()).unwrap().next().is_none(),
+        "control: the folder is empty, not gone"
+    );
+
+    let summary = scan(&catalog, &source.source_id);
+    assert_eq!(
+        summary.missing_files, 2,
+        "both files are confirmed gone from a complete, empty listing"
+    );
+    assert_eq!(
+        summary.erased_files, 2,
+        "what was prepared from them is erased in the same pass"
+    );
+
+    let files = FileRepository::new(&catalog);
+    let canonical_root = fs::canonicalize(root.path()).unwrap();
+    for name in ["a.md", "b.md"] {
+        assert_eq!(
+            files
+                .get_by_path(
+                    &source.source_id,
+                    &canonical_root.join(name).to_string_lossy()
+                )
+                .unwrap()
+                .unwrap()
+                .file_status,
+            FileStatus::Missing,
+            "{name}'s row stays, as missing -- not deleted"
+        );
+    }
+}

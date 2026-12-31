@@ -693,10 +693,8 @@ This RFC is accepted when:
 9. Live watcher is not required for initial stability.
 10. User-facing labels avoid technical terms.
 11. *(Added by Amendment 2, §19a.)* A file a scan of a reachable folder
-    confirms gone leaves nothing derived from its content behind.
-    **Rules 1–4 met; rules 5–6 open** (Review 356: the scan still treats a
-    file below an unlisted subfolder, or one whose entry could not be read,
-    as gone; HANDOFF-059 follow-up, update 2026-12-31). Rules 1–4 are met
+    confirms gone leaves nothing derived from its content behind. **Met**
+    (rules 1–7, HANDOFF-059 follow-up, update 2026-12-31). Rules 1–4 are met
     by the HANDOFF-059 follow-up: `ChunkRepository::erase_for_missing_files`
     erases the chunks, both keyword indexes' rows and the vectors in the
     same pass `Scanner::scan` marks the file missing, and `summary.erased_paths`
@@ -708,7 +706,25 @@ This RFC is accepted when:
     (criterion 11's own scenario, end to end, with the term queried out of
     `chunk_fts`/`chunk_fts_trigram` directly) and
     `a_folder_that_cannot_be_reached_marks_nothing_missing` (the
-    unreachable-folder half).
+    unreachable-folder half). Rules 5–7 are met by the same update:
+    `Scanner::scan`'s own `protected` set, read by
+    `FileRepository::mark_missing_unseen`'s `protected_prefixes` argument,
+    leaves a file under a subfolder whose listing failed or broke off
+    exactly as it was (rule 5); a listed file whose type, metadata or read
+    fails is written with that failure as its own status, through
+    `Scanner::upsert_status_only`, never as missing (rule 6); an emptied but
+    still listable folder erases what it held normally, not protected as if
+    its listing had failed (rule 7). Evidence:
+    `crates/app/src/scheduler_host/tests.rs`'s
+    `an_unreadable_subfolder_protects_everything_below_it` and
+    `crates/app/src/wired_application_tests.rs`'s
+    `an_unreadable_root_marks_nothing_missing_either` (rule 5, subfolder and
+    root); `crates/data/fs/src/tests/scanner.rs`'s
+    `a_listed_file_that_cannot_be_read_is_not_marked_missing` and
+    `an_unreadable_folder_does_not_protect_a_sibling_whose_name_is_a_string_prefix_match`
+    (rule 6, plus the component-boundary case Review 356 itself named); and
+    `an_emptied_but_still_listable_folder_erases_everything_that_was_in_it`
+    (rule 7).
 
 ---
 

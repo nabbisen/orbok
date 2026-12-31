@@ -175,13 +175,14 @@ unrouted literal source text in the Sources view), CI run 33736428344.
 ### 11. A file a scan of a reachable folder confirms gone leaves nothing derived from its content behind.
 
 *(Added by Amendment 2, §19a, 2026-12-30, after this record was written.)*
-→ **partly met (2026-12-31).** Rules 1–4 are built by the HANDOFF-059
-follow-up (`ee05bb7`, Review 356). The evidence is named in the RFC's
-criterion 11. Rules 5–6 (clarified 2026-12-31: only a complete listing
-confirms a file gone) are **open**: a subfolder that cannot be listed
-still lets everything below it be erased. They are built by the HANDOFF-059
-follow-up's update of 2026-12-31. This entry is replaced by that evidence
-when it lands.
+→ **met (2026-12-31).** Rules 1–4 are built by the HANDOFF-059 follow-up
+(`ee05bb7`, Review 356). Rules 5–7 (clarified 2026-12-31: only a complete
+listing confirms a file gone) are built by the HANDOFF-059 follow-up's
+update of 2026-12-31: a directory whose listing failed or broke off
+protects everything below it; a listed file whose type, metadata or read
+fails is recorded with that failure as its own status, never as missing;
+an emptied but still listable folder is erased normally. The evidence is
+named in the RFC's criterion 11.
 
 ---
 

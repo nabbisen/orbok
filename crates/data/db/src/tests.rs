@@ -142,7 +142,9 @@ fn file_status_transitions_and_missing_marking() {
     let cutoff = SourceRepository::new(&catalog)
         .begin_scan(&src.source_id)
         .unwrap();
-    let paths = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
+    let paths = files
+        .mark_missing_unseen(&src.source_id, cutoff, &[])
+        .unwrap();
     assert_eq!(paths, vec!["/docs/a.md".to_string()]);
     let got = files
         .get_by_path(&src.source_id, "/docs/a.md")
@@ -151,7 +153,9 @@ fn file_status_transitions_and_missing_marking() {
     assert_eq!(got.file_status, FileStatus::Missing);
 
     // Idempotent: already-missing files are not re-marked.
-    let paths = files.mark_missing_unseen(&src.source_id, cutoff).unwrap();
+    let paths = files
+        .mark_missing_unseen(&src.source_id, cutoff, &[])
+        .unwrap();
     assert!(paths.is_empty());
 }
 

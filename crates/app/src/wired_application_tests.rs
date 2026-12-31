@@ -557,6 +557,83 @@ async fn a_folder_that_cannot_be_reached_marks_nothing_missing() {
     );
 }
 
+/// RFC-037 §19a rules 5-7 (Review 356): a root that can be *stat*-ed but not
+/// *listed* -- `chmod 000`, unlike the whole folder being gone above --
+/// reads as reachable to `check_source_path` (it only stats), so
+/// `scan_and_index_source` does run. `Scanner::scan`'s own `read_dir(root)`
+/// then fails on the very first entry it pops off its stack, protecting the
+/// whole source the same way an unreadable subfolder protects what is below
+/// it. Nothing anywhere in the source is marked missing or erased, and the
+/// source itself is not reported as not found (it IS found -- just not
+/// listable this time).
+#[cfg(unix)]
+#[tokio::test]
+async fn an_unreadable_root_marks_nothing_missing_either() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let context = test_context(temp.path());
+    let source_dir = temp.path().join("source");
+    write_markdown(
+        &source_dir.join("kept.md"),
+        "# Kept\n\nunlistablemarker content.\n",
+    );
+
+    let source_id = {
+        let catalog = bootstrap::open_catalog(&context).unwrap();
+        let (card, _) =
+            bootstrap::add_source_expect_added(&catalog, &source_dir.to_string_lossy()).unwrap();
+        bootstrap::scan_and_index_source(&catalog, &card.source_id).unwrap();
+        card.source_id
+    };
+    drain_scheduler_until_idle(&context, Duration::from_secs(20)).await;
+    let catalog = bootstrap::open_catalog(&context).unwrap();
+
+    std::fs::set_permissions(&source_dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let listable_anyway = std::fs::read_dir(&source_dir).is_ok();
+    if listable_anyway {
+        std::fs::set_permissions(&source_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("skipped: a mode-000 directory is listable (running as root)");
+        return;
+    }
+    struct RestorePerms(std::path::PathBuf);
+    impl Drop for RestorePerms {
+        fn drop(&mut self) {
+            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    let _restore = RestorePerms(source_dir.clone());
+
+    bootstrap::check_and_refresh_source(&catalog, &source_id).unwrap();
+    drain_scheduler_until_idle(&context, Duration::from_secs(20)).await;
+
+    let (status_after, count_after): (String, i64) = catalog
+        .lock()
+        .query_row(
+            "SELECT file_status, COUNT(*) FROM files WHERE display_path LIKE '%kept.md'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        status_after, "indexed",
+        "an unlistable root must not mark its files missing"
+    );
+    assert_eq!(count_after, 1);
+
+    let source_status: String = catalog
+        .lock()
+        .query_row(
+            "SELECT status FROM sources WHERE source_id = ?1",
+            [source_id.as_str()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        source_status, "active",
+        "the root itself answers to a stat; it is not reported as not found"
+    );
+}
+
 /// RFC-058 §6 row 6 / RFC-060 §11.1 (F-03): a PDF result's snippet must
 /// contain real text from the matched page, not the raw bytes that result
 /// from treating a stored page number as a text-file line number.
