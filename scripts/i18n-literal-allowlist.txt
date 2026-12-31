@@ -67,6 +67,7 @@ crates/app/src/main.rs	narrow folder failed: {e}	tracing::error! log message, no
 crates/app/src/router.rs	widen folder failed: {e}	tracing::error! log message, not rendered in the GUI (Task 114: paired with the localized notice_retry::folder_not_widened())
 crates/app/src/router.rs	model store unavailable: {e}	tracing::error! log message, not rendered in the GUI (RFC-061 §8(d), paired with the localized UserNotice::StorageUnavailable)
 crates/app/src/source_removal.rs	remove source failed: {e}	tracing::error! log message, not rendered in the GUI (RFC-061 §8(b), paired with the localized UserNotice::SourceCouldNotBeRemoved; moved from main.rs by Task 073)
+crates/app/src/source_removal.rs	remove source failed: cache unavailable: {e}	tracing::error! log message, not rendered in the GUI (HANDOFF-059 follow-up §1, paired with the same localized UserNotice::SourceCouldNotBeRemoved the catalog-failure line above uses)
 crates/app/src/router.rs	persist theme failed: {e}	tracing::error! log message, not rendered in the GUI (RFC-061 §8(b), paired with the localized UserNotice::SettingCouldNotBeSaved)
 crates/app/src/router.rs	persist text scale failed: {e}	tracing::error! log message, not rendered in the GUI (RFC-061 §8(b), paired with the localized UserNotice::SettingCouldNotBeSaved)
 crates/app/src/router.rs	persist reduced motion failed: {e}	tracing::error! log message, not rendered in the GUI (RFC-061 §8(b), paired with the localized UserNotice::SettingCouldNotBeSaved)
