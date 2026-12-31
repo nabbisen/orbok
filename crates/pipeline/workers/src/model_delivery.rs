@@ -1835,18 +1835,30 @@ mod tests {
         assert_eq!(response.text().await.unwrap(), "ok");
     }
 
-    // Task 163 §3: against the real `base_client_builder()` (what
-    // `production_client` actually calls), not a pure function that only
-    // compared itself with a copy of its own literal. Two local servers,
-    // a different port each -- reqwest's own `redirect::remove_sensitive_
-    // headers` treats a port change alone as "cross host" -- the first
-    // answers with a redirect to the second, carrying `Authorization` and
-    // `Cookie` on the first request; the second's raw bytes (read off the
-    // socket directly, never through reqwest's own header parsing) must
-    // show neither header, nor the `Referer` `automatic_referer: false`
-    // forbids.
+    // Task 163 §3, strengthened by Review 349 §3: against the real
+    // `base_client_builder()` (what `production_client` actually calls),
+    // not a pure function that only compared itself with a copy of its
+    // own literal. Two local servers, a different port each -- reqwest's
+    // own `redirect::remove_sensitive_headers` treats a port change alone
+    // as "cross host" -- the first answers with a redirect to the
+    // second, carrying every header Appendix B §3.7 names (`Authorization`,
+    // `Proxy-Authorization`, `Cookie`, `Cookie2`, `Referer` -- `Referer`
+    // comes from `automatic_referer: false` itself, not a header the test
+    // sets); the second's raw bytes (read off the socket directly, never
+    // through reqwest's own header parsing) must show none of those five,
+    // and -- §3.8's "retain only" half, which the removed
+    // `redirect_header_disposition` used to assert in isolation and
+    // nothing ever called -- no header at all outside the allow-list:
+    // `host` and `accept` are what reqwest's own defaults actually send
+    // today (confirmed by probing this exact client against a plain
+    // listener before writing this list -- `accept-encoding`/`range`/
+    // `user-agent` are in the allow-list because §3.8 permits them, not
+    // because today's request sends them).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn cross_host_redirect_drops_authorization_cookie_and_referer() {
+        const ALLOWED_SECOND_REQUEST_HEADERS: &[&str] =
+            &["host", "accept", "accept-encoding", "range", "user-agent"];
+
         let second = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let second_addr = second.local_addr().unwrap();
         let second_server = tokio::spawn(async move {
@@ -1876,7 +1888,9 @@ mod tests {
         let response = client
             .get(format!("http://{first_addr}/first"))
             .header("Authorization", "Bearer secret-token")
+            .header("Proxy-Authorization", "Basic secret-proxy-token")
             .header("Cookie", "session=secret-session")
+            .header("Cookie2", "legacy-secret-session")
             .send()
             .await
             .unwrap();
@@ -1885,18 +1899,31 @@ mod tests {
         first_server.await.unwrap();
         let second_request = second_server.await.unwrap().to_ascii_lowercase();
         assert!(second_request.starts_with("get /second http/1.1\r\n"));
-        assert!(
-            !second_request.contains("authorization:"),
-            "Authorization must not cross a redirect to a different host/port: {second_request}"
-        );
-        assert!(
-            !second_request.contains("cookie:"),
-            "Cookie must not cross a redirect to a different host/port: {second_request}"
-        );
-        assert!(
-            !second_request.contains("referer:"),
-            "automatic_referer: false must keep Referer off entirely: {second_request}"
-        );
+        for sensitive in [
+            "authorization:",
+            "proxy-authorization:",
+            "cookie:",
+            "cookie2:",
+            "referer:",
+        ] {
+            assert!(
+                !second_request.contains(sensitive),
+                "{sensitive} must not cross a redirect to a different host/port: {second_request}"
+            );
+        }
+
+        // §3.8: every header name the second request actually carries
+        // must be on the allow-list -- a header added later by anyone,
+        // anywhere in the request-building path, fails this.
+        for line in second_request.lines().skip(1) {
+            let Some((name, _)) = line.split_once(':') else {
+                continue;
+            };
+            assert!(
+                ALLOWED_SECOND_REQUEST_HEADERS.contains(&name),
+                "header {name:?} is not on the §3.8 allow-list: {second_request}"
+            );
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

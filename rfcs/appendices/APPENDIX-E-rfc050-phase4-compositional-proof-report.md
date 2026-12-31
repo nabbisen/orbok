@@ -120,6 +120,18 @@ The wrapper ordering and propagation are source/dataflow evidence. Local
 fixture execution does not replace these obligations, and no real-provider
 network request is required or claimed.
 
+**Note, 2026-12-31 (Task 163, `d60e635`; Review 349 §3 follow-up):** the
+"header classification" named in the Production client row's evidence --
+`redirect_header_disposition`, a pure function compared only with its own
+literal, never called by `production_client` -- was removed. It is not
+replaced by another classification function; Appendix B §3.7/§3.8 are now
+proved against the real client (`base_client_builder`, which
+`production_client` builds on) by
+`model_delivery::tests::cross_host_redirect_drops_authorization_cookie_and_referer`:
+two local servers, a real cross-host redirect, all five §3.7 headers sent
+and confirmed stripped, and every header the second request actually
+carries checked against the §3.8 allow-list.
+
 ## 4. Exact production binding links
 
 ### 4.1 Compiled app to public worker
