@@ -724,7 +724,18 @@ This RFC is accepted when:
     `an_unreadable_folder_does_not_protect_a_sibling_whose_name_is_a_string_prefix_match`
     (rule 6, plus the component-boundary case Review 356 itself named); and
     `an_emptied_but_still_listable_folder_erases_everything_that_was_in_it`
-    (rule 7).
+    (rule 7). Rules 5–7 hold at any scale (HANDOFF-059 follow-up, update
+    2027-01-01, Review 358): `mark_missing_unseen`'s `UPDATE` is batched, so
+    its bound-parameter count stays fixed no matter how many files went
+    missing in one scan, instead of growing past SQLite's 32,766-parameter
+    limit and failing the same way on every later scan; and the walk's own
+    `entry.file_type()` error decision moved into
+    `Scanner::classify_entry_file_type`, a function a canned `Err` can
+    unit-test, since the real syscall cannot be forced to fail portably.
+    Evidence: `crates/data/db/src/tests/rfc037_mark_missing_unseen_batching.rs`'s
+    `forty_thousand_files_missing_at_once_are_all_marked_in_one_call` and
+    `crates/data/fs/src/tests/scanner.rs`'s
+    `a_file_type_error_is_recorded_as_a_failure_never_left_unseen`.
 
 ---
 

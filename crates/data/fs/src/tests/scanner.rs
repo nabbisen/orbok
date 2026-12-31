@@ -757,3 +757,43 @@ fn an_emptied_but_still_listable_folder_erases_everything_that_was_in_it() {
         );
     }
 }
+
+#[test]
+fn a_file_type_error_is_recorded_as_a_failure_never_left_unseen() {
+    // RFC-037 §19a rule 6, the walk's own entry (Review 358):
+    // `DirEntry::file_type()` cannot be forced to fail through a real
+    // directory portably (it needs no permission bits on the entry
+    // itself, only on its ancestors, same as `stat`), so this drives
+    // `Scanner::classify_entry_file_type` directly with a canned `Err`,
+    // the way the walk loop would receive one.
+    let root = tempfile::tempdir().unwrap();
+    let catalog = Catalog::open_in_memory().unwrap();
+    let source = register_dir_source(&catalog, root.path());
+    let files = FileRepository::new(&catalog);
+    let scanner = Scanner::new(&catalog);
+    let mut summary = ScanSummary::default();
+
+    let canonical_root = fs::canonicalize(root.path()).unwrap();
+    let path = canonical_root.join("unreadable-entry.md");
+    let result: std::io::Result<std::fs::FileType> =
+        Err(std::io::Error::other("simulated file_type() failure"));
+
+    let outcome = scanner
+        .classify_entry_file_type(&source, &files, &path, &mut summary, result)
+        .unwrap();
+    assert!(
+        outcome.is_none(),
+        "the caller is told to skip past this entry, not to use a file type"
+    );
+    assert_eq!(summary.failed_files, 1);
+
+    let rec = files
+        .get_by_path(&source.source_id, &path.to_string_lossy())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        rec.file_status,
+        FileStatus::Failed,
+        "the listed file is recorded with a status, never left unseen"
+    );
+}

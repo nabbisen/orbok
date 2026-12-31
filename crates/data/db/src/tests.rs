@@ -1,6 +1,7 @@
 //! Tests for orbok-db, validating the RFC-002 §12 testing requirements
 //! and the RFC-001 cleanup invariants against the design specs.
 
+mod rfc037_mark_missing_unseen_batching;
 mod rfc042_history;
 mod rfc050_generations;
 mod rfc062_migration_integrity;

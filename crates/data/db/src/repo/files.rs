@@ -366,21 +366,29 @@ impl<'a> FileRepository<'a> {
         if !newly_missing.is_empty() {
             let source_id_str = source_id.as_str().to_string();
             let now = now_iso8601();
-            let placeholders: String = (0..newly_missing.len())
-                .map(|i| format!("?{}", i + 3))
-                .collect::<Vec<_>>()
-                .join(",");
-            let sql = format!(
-                "UPDATE files SET file_status = 'missing', updated_at = ?2 \
-                 WHERE source_id = ?1 AND canonical_path IN ({placeholders})"
-            );
-            let mut binds: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(newly_missing.len() + 2);
-            binds.push(&source_id_str);
-            binds.push(&now);
-            for p in &newly_missing {
-                binds.push(p);
+            // Review 358: one statement per path would blow past SQLite's
+            // bound-parameter limit (32,766) on a large deletion -- the
+            // scan would then fail, and fail the same way on every later
+            // scan. A fixed batch size keeps each statement's parameter
+            // count constant no matter how many files went missing.
+            const BATCH_SIZE: usize = 500;
+            for batch in newly_missing.chunks(BATCH_SIZE) {
+                let placeholders: String = (0..batch.len())
+                    .map(|i| format!("?{}", i + 3))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let sql = format!(
+                    "UPDATE files SET file_status = 'missing', updated_at = ?2 \
+                     WHERE source_id = ?1 AND canonical_path IN ({placeholders})"
+                );
+                let mut binds: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(batch.len() + 2);
+                binds.push(&source_id_str);
+                binds.push(&now);
+                for p in batch {
+                    binds.push(p);
+                }
+                tx.execute(&sql, binds.as_slice()).map_err(db_err)?;
             }
-            tx.execute(&sql, binds.as_slice()).map_err(db_err)?;
         }
         tx.commit().map_err(db_err)?;
         Ok(newly_missing)

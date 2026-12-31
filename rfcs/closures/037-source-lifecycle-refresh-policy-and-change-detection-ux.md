@@ -181,15 +181,14 @@ listing confirms a file gone) are built by the HANDOFF-059 follow-up's
 update of 2026-12-31: a directory whose listing failed or broke off
 protects everything below it; a listed file whose type, metadata or read
 fails is recorded with that failure as its own status, never as missing;
-an emptied but still listable folder is erased normally. The evidence is
+an emptied but still listable folder is erased normally. Rules 5–7 hold at
+any scale: the HANDOFF-059 follow-up's update of 2027-01-01 (Review 358)
+batches `mark_missing_unseen`'s `UPDATE` so its bound-parameter count stays
+fixed no matter how many files went missing in one scan, past SQLite's
+32,766-parameter limit included, and moves the walk's `file_type()` error
+decision into a function a canned `Err` can unit-test. The evidence is
 named in the RFC's criterion 11.
 
-
-**Open defect (Review 358, 2027-01-01):** past 32,764 files gone in one
-scan, `mark_missing_unseen`'s single `UPDATE … IN (…)` exceeds SQLite's
-parameter limit and the scan fails every time. Those files are never marked
-missing or erased. It is fixed by the HANDOFF-059 follow-up's update of
-2027-01-01; this note is removed when that lands.
 ---
 
 ## Criteria not met, and why RFC-037 closes anyway

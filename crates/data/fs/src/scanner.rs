@@ -136,11 +136,14 @@ impl<'a> Scanner<'a> {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().into_owned();
 
-                let Ok(file_type) = entry.file_type() else {
-                    // The listing itself produced this entry -- it is seen,
-                    // just unreadable; it never becomes missing (rule 2).
-                    summary.failed_files += 1;
-                    self.upsert_status_only(&source, &files, &path, FileStatus::Failed)?;
+                let Some(file_type) = self.classify_entry_file_type(
+                    &source,
+                    &files,
+                    &path,
+                    &mut summary,
+                    entry.file_type(),
+                )?
+                else {
                     continue;
                 };
                 if skip_component(&policy, &source, &name, &entry) {
@@ -465,6 +468,34 @@ impl<'a> Scanner<'a> {
             }
         }
         Ok(())
+    }
+
+    /// RFC-037 §19a rule 6, the walk's own entry (Review 358): decide what
+    /// a directory entry's `file_type()` result means, and -- on failure --
+    /// perform the one write it needs, so the listed file is recorded with
+    /// a status rather than left unseen. Pulled out of the walk loop and
+    /// parameterized on the `io::Result` itself, since forcing a real
+    /// `DirEntry::file_type()` call to fail is not portable (unlike `stat`,
+    /// which this failure is not, no test can drive it through a real
+    /// directory); this way the decision is still unit-tested with a
+    /// canned `Err`. Returns `None` on failure, telling the caller to
+    /// `continue` past this entry.
+    pub(crate) fn classify_entry_file_type(
+        &self,
+        source: &SourceRecord,
+        files: &FileRepository<'_>,
+        path: &Path,
+        summary: &mut ScanSummary,
+        result: std::io::Result<std::fs::FileType>,
+    ) -> OrbokResult<Option<std::fs::FileType>> {
+        match result {
+            Ok(file_type) => Ok(Some(file_type)),
+            Err(_) => {
+                summary.failed_files += 1;
+                self.upsert_status_only(source, files, path, FileStatus::Failed)?;
+                Ok(None)
+            }
+        }
     }
 
     fn upsert_status_only(
