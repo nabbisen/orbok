@@ -184,6 +184,12 @@ fails is recorded with that failure as its own status, never as missing;
 an emptied but still listable folder is erased normally. The evidence is
 named in the RFC's criterion 11.
 
+
+**Open defect (Review 358, 2027-01-01):** past 32,764 files gone in one
+scan, `mark_missing_unseen`'s single `UPDATE … IN (…)` exceeds SQLite's
+parameter limit and the scan fails every time. Those files are never marked
+missing or erased. It is fixed by the HANDOFF-059 follow-up's update of
+2027-01-01; this note is removed when that lands.
 ---
 
 ## Criteria not met, and why RFC-037 closes anyway

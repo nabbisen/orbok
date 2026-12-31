@@ -175,3 +175,38 @@ what the code already does.
 
 **Order:** before anything else. This blocks the next release: the landed
 §2 must not ship without it.
+
+## Update 2027-01-01: no limit on how many files can go at once (Review 358)
+
+**What is wrong.** `FileRepository::mark_missing_unseen`
+(`crates/data/db/src/repo/files.rs`, `1ea0219`) marks the newly missing
+paths with one `UPDATE … WHERE canonical_path IN (?3, ?4, …)`, which binds
+one parameter per path. The bundled SQLite allows 32,766 parameters per
+statement (`SQLITE_MAX_VARIABLE_NUMBER`, libsqlite3-sys 0.39.1, with no
+override in our build). If more than 32,764 files go missing in one scan
+(someone deletes a large archive folder, or rule 7's emptied folder), the
+statement fails with "too many SQL variables". The `?` makes the whole scan
+fail, and it fails the same way on every scan after that. Those files are
+never marked missing and their text is never erased. That is criterion 11
+failing silently at scale.
+
+**Do:**
+
+1. Mark the paths in batches, inside the same transaction, with a batch
+   size well below the limit (for example 500). Alternatively insert the
+   paths into a temporary table and update with a join. Either way, no
+   statement's parameter count may grow with the number of files.
+2. **Test** at the DB level, where it is cheap: 40,000 cataloged files, none
+   seen in the generation, no protected prefix. All 40,000 are returned and
+   marked `missing`, in one call, and the transaction commits.
+3. **Mutation:** put the single statement back. The test fails with
+   SQLite's "too many SQL variables". Restore byte-identical.
+4. Request 357 recorded that the walk's `entry.file_type()` error branch
+   has no test, because the error cannot be forced portably. Move the
+   decision to where it can be tested: extract the per-entry handling into
+   a function that takes the `io::Result<FileType>`, and unit-test it with
+   an `Err`. The listed file must be recorded with a status, never left
+   unseen. **Mutation:** a bare `continue` in that branch makes the new
+   test fail.
+
+**Order:** first. This blocks the next release, like the update before it.
