@@ -104,3 +104,74 @@ architect at `724625a`. Neither is a regression; both are in 0.32.0.
       orbok extracted from its files" and "A file you delete is removed from
       orbok's search data the next time its folder is checked."
 - [ ] Review request in `.git-exclude/review-request/`.
+
+## Update 2026-12-31: only a complete listing confirms a file gone (Review 356)
+
+**What is wrong with the landed §2.** The irreversible erasure is triggered
+by "not seen in this scan", and a file can go unseen without being gone. In
+`crates/data/fs/src/scanner.rs`'s walk:
+
+- `std::fs::read_dir(&dir)` failing on a **subfolder** (permission denied,
+  any other error) leads to `continue`. Every file below it goes unseen, so
+  `mark_missing_unseen` marks them missing and `erase_for_missing_files`
+  erases them all.
+- `let Ok(entry) = entry else { … continue }` and
+  `let Ok(file_type) = entry.file_type() else { … continue }` do the same to
+  single files that the listing just showed exist.
+- `process_file` returning `Err` (for example a non-permission `metadata`
+  error) leaves a listed file unseen in the same way.
+
+Before `ee05bb7` these cases only deactivated, which could be undone. Now one
+unreadable subfolder on a network share erases everything prepared from it.
+The person then sees "File not found" for files that exist, and everything
+is prepared again from scratch when the folder is readable again. RFC-037
+§19a now spells out what "confirms" means (rules 5–7). Rule 7 (an empty
+folder that can be listed is a complete answer) needs no change: it is
+what the code already does.
+
+**Do:**
+
+1. **An incomplete listing protects its subtree.** Record every directory
+   whose listing failed or broke off, including the top folder itself.
+   Files under any of them are neither seen nor missing in this scan: they
+   keep their status and everything prepared from them. Keep the scan's
+   `permission_denied_files` and `failed_files` counts as they are.
+   - Do this in `mark_missing_unseen`'s inputs, so the erasure that follows
+     can never see such a file. For example, pass the protected directory
+     prefixes and exclude paths under them. Compare whole path components:
+     `/a/b` must not protect `/a/bc`. Do not use a bare SQL `LIKE`, which
+     mis-handles `%` and `_` in folder names.
+2. **A listed file is seen.** Once an entry appears in a listing, the file
+   counts as seen for this generation, whatever happens next. If its type,
+   its metadata or its processing fails, record the failure as the file's
+   status (the existing `PermissionDenied` path shows how). It never
+   becomes `missing`.
+3. **Tests**, beside `a_missing_file_s_prepared_data_is_erased_and_restored_from_scratch`:
+   - **Unreadable subfolder** (unix: `chmod 000` on a prepared subfolder,
+     restored in a drop guard; skip if running as root). Scan: no file
+     below it is missing, its chunks, both FTS tables' rows, its vectors and
+     its cached text are all still there, and its term is still found. Make
+     the folder readable again, scan, and nothing is prepared again (no new
+     `Extract` job for those files).
+   - **Unreadable top folder** (readable metadata, no listing): nothing
+     anywhere in the source is marked missing or erased.
+   - **A listed file that cannot be read** (unix: `chmod 000` on the file):
+     it is not `missing`, and it shows the permission status.
+   - **Component boundary:** an unreadable `/src/a/b` does not protect a
+     deleted file in `/src/a/bc`, which is still erased.
+   - **The emptied folder (rule 7):** delete every file in a prepared
+     folder and scan. All of it is erased, and the folder is not reported
+     as unreachable.
+4. **Mutations** (restore each byte-identical):
+   - drop the subtree protection → the unreadable-subfolder test fails;
+   - compare by string prefix instead of path components → the boundary
+     test fails;
+   - let a listed file's `file_type` error leave it unseen → the
+     listed-file test fails.
+5. **Docs:** `docs/src/users/storage.md`, "When a folder or a file is
+   gone": one sentence saying that a folder orbok cannot read keeps
+   everything as it was until it can read it again. Criterion 11 in RFC-037
+   and closure 037 entry 11 move to met, with the new tests named.
+
+**Order:** before anything else. This blocks the next release: the landed
+§2 must not ship without it.

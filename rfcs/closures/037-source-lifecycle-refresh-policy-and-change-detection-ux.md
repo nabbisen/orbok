@@ -175,11 +175,13 @@ unrouted literal source text in the Sources view), CI run 33736428344.
 ### 11. A file a scan of a reachable folder confirms gone leaves nothing derived from its content behind.
 
 *(Added by Amendment 2, §19a, 2026-12-30, after this record was written.)*
-→ **open.** Not built: the scan marks such a file's chunks `stale` and keeps
-them, both keyword indexes' rows, its vectors and its extracted text
-(`ChunkRepository::deactivate_for_missing_files`). Built and evidenced by
-`rfcs/handoffs/HANDOFF-059-follow-up-what-orbok-keeps.md` §2 and §4.2; this
-entry is replaced by that evidence when it lands.
+→ **partly met (2026-12-31).** Rules 1–4 are built by the HANDOFF-059
+follow-up (`ee05bb7`, Review 356). The evidence is named in the RFC's
+criterion 11. Rules 5–6 (clarified 2026-12-31: only a complete listing
+confirms a file gone) are **open**: a subfolder that cannot be listed
+still lets everything below it be erased. They are built by the HANDOFF-059
+follow-up's update of 2026-12-31. This entry is replaced by that evidence
+when it lands.
 
 ---
 

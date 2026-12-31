@@ -44,7 +44,7 @@ first release that carried the work.
 | 038 | HANDOFF-038-result-trust | result freshness and trust badges (the design) | landed 0.18.0 as design; wired by the next row |
 | 038 | HANDOFF-038-rendering-trust-and-recovery | render the trust badge, and wire the four recovery actions that stay inside orbok | landed 0.26.0 |
 | 039 | HANDOFF-039-privacy-modes | privacy modes (Amendment 1 later reduced them to fixed defaults and one switch) | landed 0.19.0 |
-| 039 | HANDOFF-039-follow-up-the-switch-decides | "Remember recent searches": recording follows the switch the person sees, not a re-read of the settings file | **open** (2026-12-30) |
+| 039 | HANDOFF-039-follow-up-the-switch-decides | "Remember recent searches": recording follows the switch the person sees, not a re-read of the settings file | landed (`f46ca02`, Review 356) |
 | 040 | HANDOFF-040-diagnostics | safe diagnostics and a redacted support file | **open**: RFC-040 returned to `accepted/` 2026-09-17; nothing creates a support file (Task 067) |
 | 041 | HANDOFF-041-search-narrow-and-browse-around | search, narrow results (kind, folder, date), browse around | **open**: the filters reach the query (RFC-060) but no view offers them; browse-around has no handler (RFC-041 in `accepted/`) |
 | 041 | HANDOFF-041-opening-results | open a found document and show it in its folder, through the path guard, never a shell | landed 0.26.0 |
@@ -67,7 +67,7 @@ first release that carried the work.
 | 058 | HANDOFF-058-verifying-the-wired-application | the end-to-end reachability test, the benchmark's timing boundary, the release gate | landed 0.25.0; RFC-058 still open (criterion 4's sample count, see HANDOFF-048's update) |
 | 059 | HANDOFF-059-erasure-completeness-and-cache-lifetime | Reset and Remove folder erase both keyword indexes; the extraction cache gets an on-demand erase | landed 0.25.0 |
 | 059 | HANDOFF-059-slice6-idle-time-cache-bound | Slice 6: the extraction-cache size bound, enforced when indexing goes idle | landed 0.25.0 |
-| 059 | HANDOFF-059-follow-up-what-orbok-keeps | Remove folder also empties the extraction cache; a file a scan confirms gone leaves nothing derived behind (RFC-037 Amendment 2, criterion 11) | **open** (2026-12-30) |
+| 059 | HANDOFF-059-follow-up-what-orbok-keeps | Remove folder also empties the extraction cache; a file a scan confirms gone leaves nothing derived behind (RFC-037 Amendment 2, criterion 11) | §1 and §2 landed (`ee05bb7`, Review 356); **open: update 2026-12-31** (only a complete listing confirms a file gone) |
 | 060 | HANDOFF-060-slice1-pdf-extraction-and-location-quality | Slice 1: PDF extraction by page number, and chunk location quality | landed 0.25.0 |
 | 060 | HANDOFF-060-slices2-5-wiring-snippets-and-the-guard | source status at the query layer, snippets by location kind, the search request struct, the path guard | landed 0.26.0 |
 | 061 | HANDOFF-061-catalog-access-and-application-boundary | one shared catalog, one model per process, failures surfaced | landed 0.25.0; RFC-061 still open (criteria 1, 2, 5 untested; 6 is the bench, see HANDOFF-048) |

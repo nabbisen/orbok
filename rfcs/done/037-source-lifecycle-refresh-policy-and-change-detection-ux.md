@@ -605,6 +605,28 @@ too.
    live chunk, and no cache entry for a path the catalog no longer
    prepares.
 
+**What "confirms" means (clarification, 2026-12-31, Review 356).** Since
+the erasure cannot be undone, the word "confirms" in rule 1 is exact:
+
+5. A file is confirmed gone only when **the folder that held it was listed
+   completely in this scan** and the file was not in the listing. A
+   subfolder that cannot be listed (permission denied, an I/O error, a
+   network folder dropping out mid-scan), or whose listing breaks off,
+   confirms nothing about anything below it. Those files keep their status
+   and everything prepared from them, exactly as an unreachable folder does
+   (rule 2). The same holds for the top folder itself if it can be opened
+   but not listed.
+6. A file that **is** in a listing is there, even if reading its details
+   then fails. It is shown with that error, never as missing, and nothing
+   prepared from it is erased.
+7. A folder that can be listed and is empty is a complete answer: what it
+   held is gone. This includes a drive's mount point left behind as an
+   empty folder after the drive is disconnected, which cannot be told apart
+   from a folder the person emptied. Rule 2 covers a folder whose path
+   disappears; this case is treated as emptied, because keeping a deleted
+   file's text is the worse error. Only derived data is erased, and it is
+   prepared again when the drive returns.
+
 **Why erase at once, not after a period.** A waiting period keeps a deleted
 file's text for that period and needs a timer, a setting and a test for
 each; erasing at once needs none of them. A wrong "missing" (Task 116's
@@ -617,7 +639,9 @@ running the folder's scan leaves no chunk, no `chunk_fts` row, no
 `chunk_fts_trigram` row, no vector and no extracted-text cache entry for it;
 a search for the term returns nothing; and putting the file back and
 scanning again finds it. With the folder's drive unreachable instead,
-nothing is erased.
+nothing is erased. With a subfolder that cannot be listed, nothing below it
+is marked missing or erased; and a listed file whose details cannot be read
+is not marked missing (rules 5 and 6).
 
 Implementation: `rfcs/handoffs/HANDOFF-059-follow-up-what-orbok-keeps.md`.
 
@@ -669,7 +693,10 @@ This RFC is accepted when:
 9. Live watcher is not required for initial stability.
 10. User-facing labels avoid technical terms.
 11. *(Added by Amendment 2, §19a.)* A file a scan of a reachable folder
-    confirms gone leaves nothing derived from its content behind. **Met**
+    confirms gone leaves nothing derived from its content behind.
+    **Rules 1–4 met; rules 5–6 open** (Review 356: the scan still treats a
+    file below an unlisted subfolder, or one whose entry could not be read,
+    as gone; HANDOFF-059 follow-up, update 2026-12-31). Rules 1–4 are met
     by the HANDOFF-059 follow-up: `ChunkRepository::erase_for_missing_files`
     erases the chunks, both keyword indexes' rows and the vectors in the
     same pass `Scanner::scan` marks the file missing, and `summary.erased_paths`
