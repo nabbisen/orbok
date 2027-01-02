@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.34.0] — 2027-01-02
 
+### Security
+
+- `zbus` is updated to 5.19.3 (RUSTSEC-2026-0752): a deadlock could stop
+  orbok's D-Bus service from answering calls.
+
 ### Changed
 
 - `Tab`/`Shift+Tab` now go round: past the last control they return to

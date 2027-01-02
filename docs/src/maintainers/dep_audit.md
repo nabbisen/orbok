@@ -18,6 +18,14 @@
 The log below is newest first. Its version tables are snapshots of their
 date.
 
+## 2027-01-02 zbus 5.19.3 (RUSTSEC-2026-0752)
+
+An advisory published 2026-12-31 ("a deadlock can stop a D-Bus service
+from answering calls") turned CI's Security gate red on 0.34.0's own
+release-commit push (run `53291212570`), as intended. Patched inside the
+existing requirement: `cargo update -p zbus --precise 5.19.3` moved two
+packages (`zbus` and `zbus_macros` 5.19.2 → 5.19.3). No waiver.
+
 ## 2026-12-30 zbus 5.19.2 and zvariant 5.15.2 (RUSTSEC-2026-0740, -0741)
 
 Two advisories published 2026-12-29 turned CI's Security gate red on the

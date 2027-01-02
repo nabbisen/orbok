@@ -166,6 +166,7 @@
           <li>Fixed: deleting a file removes it from orbok's search data too. A folder that cannot be read keeps what was already prepared until it can be read again, and nothing in it is shown as missing.</li>
           <li>Fixed: with "Remember recent searches" off, a search could still be recorded if the setting failed to save.</li>
           <li>Fixed: Tab and Shift+Tab now wrap around instead of leaving nothing focused, and Tab works on the model-setup screens again.</li>
+          <li>Security: a dependency (zbus) is updated for an advisory.</li>
         </ul>
       </description>
     </release>
