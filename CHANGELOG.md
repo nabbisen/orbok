@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] — 2027-01-02
+
 ### Changed
 
 - `Tab`/`Shift+Tab` now go round: past the last control they return to
@@ -17,28 +19,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tab now moves between the controls on the model-setup screens again.
-  In 0.33.0 it did nothing there, so a keyboard user had only Enter and
-  Escape on those screens.
 - Removing a folder now also removes the text orbok extracted from its
   files.
 - A file you delete is removed from orbok's search data the next time
-  its folder is checked.
+  its folder is checked. A folder orbok cannot read, wholly or in part,
+  keeps what it already prepared from it until it can be read again, and
+  nothing there is shown as not found.
 - With "Remember recent searches" off, a search could still be recorded
   if the setting could not be saved.
+- Tab now moves between the controls on the model-setup screens again.
+  In 0.33.0 it did nothing there, so a keyboard user had only Enter and
+  Escape on those screens.
 
 ### For maintainers
 
 - `snora` is updated to 0.78.
 - `store-check` refuses a Store product whose own package identity name
-  does not match orbok's (`packaging/windows/AppxManifest.xml`), before
-  anything is published, checked before the pending-submission check so a
-  wrong `STORE_PRODUCT_ID` on another app's product with a pending draft
-  is never reported as our own pending draft (Review 351 §2). The first
-  0.33.0 tag's run submitted a draft to another app's product after
-  `STORE_PRODUCT_ID` was set to the wrong value; only the Store's own
-  commit-time check caught it, and only after a draft already existed
-  there.
+  does not match orbok's (`packaging/windows/AppxManifest.xml`). It
+  checks this before anything else is published.
+- `orbok-ui`'s public API uses snora 0.78 types.
 
 ## [0.33.0] — 2026-12-29
 

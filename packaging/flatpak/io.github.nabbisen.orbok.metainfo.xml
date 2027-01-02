@@ -159,6 +159,16 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.34.0" date="2027-01-02">
+      <description>
+        <ul>
+          <li>Fixed: removing a folder now also removes the text it had prepared for search.</li>
+          <li>Fixed: deleting a file removes it from orbok's search data too. A folder that cannot be read keeps what was already prepared until it can be read again, and nothing in it is shown as missing.</li>
+          <li>Fixed: with "Remember recent searches" off, a search could still be recorded if the setting failed to save.</li>
+          <li>Fixed: Tab and Shift+Tab now wrap around instead of leaving nothing focused, and Tab works on the model-setup screens again.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.33.0" date="2026-12-29">
       <description>
         <ul>
